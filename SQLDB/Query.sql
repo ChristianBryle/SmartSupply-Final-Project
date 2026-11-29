@@ -23,21 +23,18 @@ CREATE TABLE categories (
 GO
 
 CREATE TABLE products (
-<<<<<<< HEAD
-    product_id       INT IDENTITY(1,1) PRIMARY KEY,
-    product_name     VARCHAR(100) NOT NULL,
-    category_id      INT,
-    quantity         INT DEFAULT 0,
-    unit_price       DECIMAL(10,2) NOT NULL DEFAULT 0.00,
-    reorder_level    INT NOT NULL DEFAULT 10,
+    product_id     INT IDENTITY(1,1) PRIMARY KEY,
+    product_name   VARCHAR(100) NOT NULL,
+    category_id    INT NULL,
+    quantity       INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    unit_price     DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (unit_price >= 0),
+    reorder_level  INT NOT NULL DEFAULT 10 CHECK (reorder_level >= 0),
 
     CONSTRAINT FK_products_categories
         FOREIGN KEY (category_id) REFERENCES categories(category_id)
         ON DELETE SET NULL
 );
 GO
-
-UPDATE products SET selling_price = unit_price;
 
 CREATE TABLE Transactions_log (
     transaction_id    INT IDENTITY(1,1) PRIMARY KEY,
@@ -55,7 +52,6 @@ GO
 
 CREATE TABLE quotations (
     quotation_id      INT IDENTITY(1,1) PRIMARY KEY,
-    quotation_name    VARCHAR(100) NOT NULL,
     quotation_number  AS ('QT-' + RIGHT('000000' + CAST(quotation_id AS VARCHAR(10)), 6)) PERSISTED,
     created_by        INT NOT NULL,
     quotation_date    DATE NOT NULL DEFAULT GETDATE(),
@@ -70,8 +66,7 @@ CREATE TABLE quotation_items (
     quotation_id      INT NOT NULL,
     product_id        INT NOT NULL,
     quantity          INT NOT NULL CHECK (quantity > 0),
-    unit_price        DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
-    total_price       AS (quantity * unit_price) PERSISTED,
+    unit_price        DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0)
 
     CONSTRAINT FK_qitems_quotations
         FOREIGN KEY (quotation_id) REFERENCES quotations(quotation_id) ON DELETE CASCADE,
@@ -88,7 +83,6 @@ CREATE TABLE sales (
     sale_date      DATETIME NOT NULL DEFAULT GETDATE(),
     total_amount   DECIMAL(12,2) NOT NULL CHECK (total_amount >= 0),
     cash_received  DECIMAL(12,2) NOT NULL,
-    change_amount  AS (cash_received - total_amount) PERSISTED,
     created_by     INT NOT NULL,
     receipt_path   VARCHAR(400) NULL,
 
@@ -103,8 +97,7 @@ CREATE TABLE sale_items (
     sale_id       INT NOT NULL,
     product_id    INT NOT NULL,
     quantity      INT NOT NULL CHECK (quantity > 0),
-    unit_price    DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
-    line_total    AS (quantity * unit_price) PERSISTED,
+    unit_price    DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0)
 
     CONSTRAINT FK_sitems_sales
         FOREIGN KEY (sale_id) REFERENCES sales(sale_id) ON DELETE CASCADE,
