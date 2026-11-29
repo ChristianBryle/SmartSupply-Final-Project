@@ -1,4 +1,4 @@
-using System;
+    using System;
 using System.Data.SqlClient;
 using System.Windows.Forms;
 
@@ -9,11 +9,10 @@ namespace SmartSupply
         public static void Setup(ComboBox product, NumericUpDown quantity)
         {
             product.DropDownStyle = ComboBoxStyle.DropDownList;
-            product.DisplayMember = "label";
+            product.DisplayMember = "product_name";
             product.ValueMember = "product_id";
             product.DataSource = DBconnection.Query(
-                "SELECT product_id, product_name + ' (Stock: ' + CAST(quantity AS VARCHAR(20)) + ')' AS label " +
-                "FROM products ORDER BY product_name");
+                "SELECT product_id, product_name FROM products ORDER BY product_name");
             quantity.Minimum = 1;
             quantity.Maximum = 1000000;
         }

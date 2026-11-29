@@ -59,7 +59,6 @@ namespace SmartSupply
             button14.Click += btnAddToCart_Click;
             button11.Click += btnClearCart_Click;
             button12.Click += btnRemoveFromCart_Click;
-            btnView.Click += btnSaveQuotation_Click;
             button1.Click += btnViewQuotation_Click;
             btnDelete.Click += btnDeleteQuotation_Click;
             button13.Click += btnCompleteSale_Click;
@@ -388,11 +387,6 @@ namespace SmartSupply
             RefreshProducts();
             MessageBox.Show("Product selling price has been successfully updated!", "Price Calculator",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-
-        private void RefreshProductsAfterUpdate()
-        {
-            RefreshProducts();
         }
 
         public void RefreshProducts()
@@ -964,7 +958,10 @@ namespace SmartSupply
         {
             AddProduct addProduct = new AddProduct();
             if (addProduct.ShowDialog(this) == DialogResult.OK)
+            {
+                RefreshAll();
                 RefreshProducts();
+            }
         }
 
         private void button1_Click(object sender, EventArgs e)
@@ -990,7 +987,7 @@ namespace SmartSupply
             }
             EditProduct editProduct = new EditProduct(id.Value);
             if (editProduct.ShowDialog(this) == DialogResult.OK)
-                RefreshProducts();
+                RefreshAll();
 
         }
 
@@ -1027,9 +1024,9 @@ namespace SmartSupply
             button1.Text = "View";
             label68.Text = "Saved Quotation";
             dataGridView7.DataSource = DBconnection.Query(
-                "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], q.quotation_name AS [Name], " +
+                "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], q.quotation_number AS [Name], " +
                 "q.quotation_date AS [Date], u.username AS [Created By], " +
-                "ISNULL((SELECT SUM(i.total_price) FROM quotation_items i WHERE i.quotation_id = q.quotation_id), 0) AS [Total] " +
+                "ISNULL((SELECT SUM(i.quantity * i.unit_price) FROM quotation_items i WHERE i.quotation_id = q.quotation_id), 0) AS [Total] " +
                 "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
                 "ORDER BY q.quotation_id DESC");
             dataGridView7.Columns["ID"].Visible = false;
@@ -1050,8 +1047,7 @@ namespace SmartSupply
 
                 DataGridViewRow row = dataGridView7.CurrentRow;
                 string quotationNo = row.Cells["Quotation No."].Value.ToString();
-                string quotationName = row.Cells["Name"].Value.ToString();
-                string title = quotationNo + " - " + quotationName;
+                string title = quotationNo;
 
                 Qoutation_items form = new Qoutation_items(id.Value, title);
                 form.ShowDialog(this);
@@ -1113,12 +1109,11 @@ namespace SmartSupply
                 using (SqlTransaction tx = conn.BeginTransaction())
                 {
                     using (SqlCommand cmd = new SqlCommand(
-                        "INSERT INTO sales (total_amount, cash_received, change_amount, created_by) VALUES (@total, @cash, @change, @user); " +
+                        "INSERT INTO sales (total_amount, cash_received, created_by) VALUES (@total, @cash, @user); " +
                         "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
                     {
                         cmd.Parameters.AddWithValue("@total", total);
                         cmd.Parameters.AddWithValue("@cash", cash);
-                        cmd.Parameters.AddWithValue("@change", change);
                         cmd.Parameters.AddWithValue("@user", currentUserId);
                         saleId = (int)cmd.ExecuteScalar();
                     }
@@ -1188,7 +1183,29 @@ namespace SmartSupply
             }
 
             if (receiptPath != null)
-                MessageBox.Show($"Sale {saleNumber} completed.\nChange: \u20B1 {change:N2}\nReceipt saved to:\n{receiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            {
+                using (RecieptOptions optionsForm = new RecieptOptions(saleNumber, change, receiptPath))
+                {
+                    if (optionsForm.ShowDialog(this) == DialogResult.OK)
+                    {
+                        string action = optionsForm.ReceiptAction;
+                        
+                        if (action == "DownloadAndPrint" || action == "PrintOnly")
+                        {
+                            PrintReceipt(receiptPath);
+                        }
+
+                        if (action == "DownloadAndPrint" || action == "DownloadOnly")
+                        {
+                            MessageBox.Show($"Receipt saved to:\n{receiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        else if (action == "PrintOnly")
+                        {
+                            MessageBox.Show("Receipt sent to printer.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                    }
+                }
+            }
 
             cart.Rows.Clear();
             textBox3.Clear();
@@ -1196,80 +1213,24 @@ namespace SmartSupply
             RefreshAll();
         }
 
-        private void btnSaveQuotation_Click(object sender, EventArgs e)
+        private void PrintReceipt(string receiptPath)
         {
-            if (cart.Rows.Count == 0)
-            {
-                MessageBox.Show("The cart is empty.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            string name;
-            using (Quotation_Name dialog = new Quotation_Name())
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
-                    return;
-                name = dialog.QuotationName;
-            }
-
             try
             {
-                string number;
-                using (SqlConnection conn = DBconnection.Open())
-                using (SqlTransaction tx = conn.BeginTransaction())
+                using (System.Diagnostics.Process process = new System.Diagnostics.Process())
                 {
-                    int quotationId;
-                    using (SqlCommand cmd = new SqlCommand(
-                        "INSERT INTO quotations (quotation_name, created_by) VALUES (@name, @user); SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@name", name);
-                        cmd.Parameters.AddWithValue("@user", currentUserId);
-                        quotationId = (int)cmd.ExecuteScalar();
-                    }
-
-                    foreach (DataRow r in cart.Rows)
-                    {
-                        using (SqlCommand cmd = new SqlCommand(
-                            "INSERT INTO quotation_items (quotation_id, product_id, quantity, unit_price) VALUES (@qid, @pid, @qty, @price)", conn, tx))
-                        {
-                            cmd.Parameters.AddWithValue("@qid", quotationId);
-                            cmd.Parameters.AddWithValue("@pid", r.Field<int>("ID"));
-                            cmd.Parameters.AddWithValue("@qty", r.Field<int>("Qty"));
-                            cmd.Parameters.AddWithValue("@price", r.Field<decimal>("Price"));
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    using (SqlCommand cmd = new SqlCommand("SELECT quotation_number FROM quotations WHERE quotation_id = @id", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@id", quotationId);
-                        number = Convert.ToString(cmd.ExecuteScalar());
-                    }
-
-                    tx.Commit();
+                    process.StartInfo.FileName = receiptPath;
+                    process.StartInfo.Verb = "print";
+                    process.StartInfo.UseShellExecute = true;
+                    process.StartInfo.CreateNoWindow = true;
+                    process.Start();
+                    process.WaitForExit();
                 }
-
-                MessageBox.Show($"Quotation {number} saved.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            catch (SqlException ex)
+            catch (Exception ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Failed to print receipt.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        private void lblProfitMargin_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        private void pnlQuotation_Paint(object sender, PaintEventArgs e)
-        {
-
-        }
-
-        private void label11_Click(object sender, EventArgs e)
-        {
-
         }
     }
 }

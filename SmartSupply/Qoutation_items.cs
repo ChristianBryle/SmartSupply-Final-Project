@@ -41,7 +41,7 @@ namespace SmartSupply
                 label1.Text = quotationTitle;
 
                 DataTable items = DBconnection.Query(
-                    "SELECT p.product_name AS [Product], i.quantity AS [Qty], i.unit_price AS [Price], i.total_price AS [Total] " +
+                    "SELECT p.product_name AS [Product], i.quantity AS [Qty], i.unit_price AS [Price], (i.quantity * i.unit_price) AS [Total] " +
                     "FROM quotation_items i JOIN products p ON p.product_id = i.product_id " +
                     "WHERE i.quotation_id = @id ORDER BY p.product_name",
                     new SqlParameter("@id", quotationId));
@@ -70,7 +70,6 @@ namespace SmartSupply
         {
             try
             {
-                // Get quotation details from database
                 DataTable quotationData = DBconnection.Query(
                     "SELECT q.quotation_number, q.quotation_name, q.quotation_date, u.username " +
                     "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
@@ -98,6 +97,11 @@ namespace SmartSupply
             {
                 MessageBox.Show("Failed to download quotation.\n" + ex.Message, "Download Quotation", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void label1_Click(object sender, EventArgs e)
+        {
+
         }
     }
 }
