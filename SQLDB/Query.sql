@@ -4,15 +4,15 @@ GO
 USE SmartSupplyDB;
 GO
 
-CREATE TABLE users (
+CREATE TABLE admins (
     user_id        INT IDENTITY(1,1) PRIMARY KEY,
     username       VARCHAR(50)  NOT NULL UNIQUE,
     password_hash  VARCHAR(255) NOT NULL
 );
 GO
 
-INSERT INTO users (username, password_hash)
-VALUES ('user', LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'user'), 2)));
+INSERT INTO admins (username, password_hash)
+VALUES ('admin', LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'admin123'), 2)));
 GO
 
 CREATE TABLE categories (
@@ -36,7 +36,7 @@ CREATE TABLE products (
 );
 GO
 
-CREATE TABLE Transactions_log (
+CREATE TABLE inventory_movements (
     transaction_id    INT IDENTITY(1,1) PRIMARY KEY,
     product_id        INT NOT NULL,
     transaction_type  VARCHAR(10) NOT NULL
