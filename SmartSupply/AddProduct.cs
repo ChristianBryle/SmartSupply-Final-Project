@@ -18,6 +18,10 @@ namespace SmartSupply
             InitializeComponent();
             ProductFields.Setup(comboBox1, null, numericUpDown2);
             numericUpDown2.Value = 10;
+
+            // Attach emoji validation to product name field
+            EmojiValidator.AttachValidation(textBox1, showWarning: true);
+
             btnSaveProduct.Click += btnSaveProduct_Click;
         }
 

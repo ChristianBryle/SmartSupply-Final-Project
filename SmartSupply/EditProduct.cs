@@ -24,6 +24,10 @@ namespace SmartSupply
         {
             this.productId = productId;
             ProductFields.Setup(comboBox1, null, numericUpDown2);
+
+            // Attach emoji validation to product name field
+            EmojiValidator.AttachValidation(textBox1, showWarning: true);
+
             btnSaveProduct.Click += btnSaveProduct_Click;
             LoadProduct();
         }

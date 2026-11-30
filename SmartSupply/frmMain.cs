@@ -62,11 +62,18 @@ namespace SmartSupply
             button1.Click += btnViewQuotation_Click;
             btnDelete.Click += btnDeleteQuotation_Click;
             button13.Click += btnCompleteSale_Click;
+            btnSavedQuotation.Click += btnSavedQuotation_Click;
             textBox3.TextChanged += (s, args) => UpdateChange();
+
+            // Attach emoji validation to text inputs
+            EmojiValidator.AttachValidation(textBox1, showWarning: true);  // Category name
+            EmojiValidator.AttachValidation(textBox2, showWarning: true);  // Product search
+              
 
             InitCart();
             RefreshAll();
         }
+
         private void InitializePriceCalculator()
         {
             ConfigureSearchCombo(cboProductMarkUp);
@@ -764,6 +771,23 @@ namespace SmartSupply
                 "WHERE p.quantity <= p.reorder_level ORDER BY p.quantity, p.product_name");
         }
 
+        private void LoadQuotations()
+        {
+            viewingQuotationId = null;
+            button1.Text = "View";
+
+            dataGridView7.DataSource = DBconnection.Query(
+                "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], " +
+                "q.quotation_date AS [Date], u.username AS [Created By], " +
+                "ISNULL((SELECT SUM(i.quantity * i.unit_price) FROM quotation_items i WHERE i.quotation_id = q.quotation_id), 0) AS [Total] " +
+                "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
+                "ORDER BY q.quotation_id DESC");
+
+            dataGridView7.Columns["ID"].Visible = false;
+            dataGridView7.Columns["Total"].DefaultCellStyle.Format = "N2";
+            dataGridView7.Columns["Date"].DefaultCellStyle.Format = "d";
+        }
+
         private void btnSearchProduct_Click(object sender, EventArgs e)
         {
             LoadProducts();
@@ -873,6 +897,13 @@ namespace SmartSupply
             if (name.Length == 0)
             {
                 MessageBox.Show("Please enter a category name.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (EmojiValidator.ContainsEmoji(name))
+            {
+                MessageBox.Show("Category name cannot contain emojis or special characters.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                textBox1.Focus();
                 return;
             }
 
@@ -1016,22 +1047,6 @@ namespace SmartSupply
             {
                 MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        private void LoadQuotations()
-        {
-            viewingQuotationId = null;
-            button1.Text = "View";
-            label68.Text = "Saved Quotation";
-            dataGridView7.DataSource = DBconnection.Query(
-                "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], q.quotation_number AS [Name], " +
-                "q.quotation_date AS [Date], u.username AS [Created By], " +
-                "ISNULL((SELECT SUM(i.quantity * i.unit_price) FROM quotation_items i WHERE i.quotation_id = q.quotation_id), 0) AS [Total] " +
-                "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
-                "ORDER BY q.quotation_id DESC");
-            dataGridView7.Columns["ID"].Visible = false;
-            dataGridView7.Columns["Total"].DefaultCellStyle.Format = "N2";
-            dataGridView7.Columns["Date"].DefaultCellStyle.Format = "d";
         }
 
         private void btnViewQuotation_Click(object sender, EventArgs e)
@@ -1230,6 +1245,69 @@ namespace SmartSupply
             catch (Exception ex)
             {
                 MessageBox.Show("Failed to print receipt.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btnSavedQuotation_Click(object sender, EventArgs e)
+        {
+            if (cart.Rows.Count == 0)
+            {
+                MessageBox.Show("The cart is empty.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            try
+            {
+                using (SqlConnection conn = DBconnection.Open())
+                using (SqlTransaction tx = conn.BeginTransaction())
+                {
+                    int quotationId;
+                    string quotationNumber;
+
+                    using (SqlCommand cmd = new SqlCommand(
+                        "INSERT INTO quotations (created_by) VALUES (@user); " +
+                        "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@user", currentUserId);
+                        quotationId = (int)cmd.ExecuteScalar();
+                    }
+
+                    using (SqlCommand cmd = new SqlCommand(
+                        "SELECT quotation_number FROM quotations WHERE quotation_id = @id", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@id", quotationId);
+                        quotationNumber = (string)cmd.ExecuteScalar();
+                    }
+
+                    foreach (DataRow r in cart.Rows)
+                    {
+                        int productId = r.Field<int>("ID");
+                        int qty = r.Field<int>("Qty");
+                        decimal price = r.Field<decimal>("Price");
+
+                        using (SqlCommand cmd = new SqlCommand(
+                            "INSERT INTO quotation_items (quotation_id, product_id, quantity, unit_price) " +
+                            "VALUES (@qid, @pid, @qty, @price)", conn, tx))
+                        {
+                            cmd.Parameters.AddWithValue("@qid", quotationId);
+                            cmd.Parameters.AddWithValue("@pid", productId);
+                            cmd.Parameters.AddWithValue("@qty", qty);
+                            cmd.Parameters.AddWithValue("@price", price);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+
+                    tx.Commit();
+
+                    MessageBox.Show($"Quotation {quotationNumber} saved successfully!", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    cart.Rows.Clear();
+                    UpdateCartTotal();
+                    RefreshAll();
+                }
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Database error.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

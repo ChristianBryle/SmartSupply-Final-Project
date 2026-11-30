@@ -11,7 +11,7 @@ namespace SmartSupply
             category.ValueMember = "category_id";
             category.DataSource = DBconnection.Query("SELECT category_id, category_name FROM categories ORDER BY category_name");
 
-            if (stock != null)      
+            if (stock != null)
                 stock.Maximum = 1000000;
             reorder.Maximum = 1000000;
         }
@@ -26,6 +26,12 @@ namespace SmartSupply
             if (category.SelectedValue == null)
             {
                 MessageBox.Show("Please select a category. Add one in the Categories page first.", "Product", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            if (EmojiValidator.ContainsEmoji(name.Text))
+            {
+                MessageBox.Show("Product name cannot contain emojis or special characters.", "Product", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                name.Focus();
                 return false;
             }
             return true;

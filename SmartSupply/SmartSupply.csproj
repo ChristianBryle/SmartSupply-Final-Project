@@ -63,6 +63,7 @@
     <Compile Include="EditProduct.Designer.cs">
       <DependentUpon>EditProduct.cs</DependentUpon>
     </Compile>
+    <Compile Include="EmojiValidator.cs" />
     <Compile Include="frmMain.cs">
       <SubType>Form</SubType>
     </Compile>

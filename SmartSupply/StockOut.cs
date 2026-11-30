@@ -19,10 +19,14 @@ namespace SmartSupply
         {
             InitializeComponent();
             StockMovement.Setup(comboBox1, numericUpDown1);
+
+            // Attach emoji validation to remarks field
+            EmojiValidator.AttachValidation(textBox1, showWarning: true);
+
             comboBox1.SelectedIndexChanged += ComboBox1_SelectedIndexChanged;
             numericUpDown1.ValueChanged += NumericUpDown1_ValueChanged;
             btnSaveProduct.Click += (s, e) => HandleStockOutSave();
-            
+
             foreach (Control control in this.Controls)
             {
                 if (control is Label label && label.Name.Contains("lblStockAvailable") || label2.Text.Contains("    "))

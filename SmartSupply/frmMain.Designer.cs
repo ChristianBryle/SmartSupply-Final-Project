@@ -40,11 +40,7 @@
             this.btnDashboard = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
             this.pnlInventoryMovements = new System.Windows.Forms.Panel();
-            this.label13 = new System.Windows.Forms.Label();
-            this.label6 = new System.Windows.Forms.Label();
-            this.dateTimePicker2 = new System.Windows.Forms.DateTimePicker();
             this.comboBox1 = new System.Windows.Forms.ComboBox();
-            this.dateTimePicker1 = new System.Windows.Forms.DateTimePicker();
             this.panel8 = new System.Windows.Forms.Panel();
             this.label17 = new System.Windows.Forms.Label();
             this.dataGridView1 = new System.Windows.Forms.DataGridView();
@@ -76,7 +72,7 @@
             this.label43 = new System.Windows.Forms.Label();
             this.dataGridView5 = new System.Windows.Forms.DataGridView();
             this.panel20 = new System.Windows.Forms.Panel();
-            this.btnView = new System.Windows.Forms.Button();
+            this.btnSavedQuotation = new System.Windows.Forms.Button();
             this.button11 = new System.Windows.Forms.Button();
             this.button12 = new System.Windows.Forms.Button();
             this.button13 = new System.Windows.Forms.Button();
@@ -161,7 +157,6 @@
             this.button1 = new System.Windows.Forms.Button();
             this.panel9 = new System.Windows.Forms.Panel();
             this.label58 = new System.Windows.Forms.Label();
-            this.label68 = new System.Windows.Forms.Label();
             this.dataGridView7 = new System.Windows.Forms.DataGridView();
             this.label69 = new System.Windows.Forms.Label();
             this.maskedTextBox2 = new System.Windows.Forms.MaskedTextBox();
@@ -389,11 +384,7 @@
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
             this.pnlInventoryMovements.BackColor = System.Drawing.Color.White;
-            this.pnlInventoryMovements.Controls.Add(this.label13);
-            this.pnlInventoryMovements.Controls.Add(this.label6);
-            this.pnlInventoryMovements.Controls.Add(this.dateTimePicker2);
             this.pnlInventoryMovements.Controls.Add(this.comboBox1);
-            this.pnlInventoryMovements.Controls.Add(this.dateTimePicker1);
             this.pnlInventoryMovements.Controls.Add(this.panel8);
             this.pnlInventoryMovements.Controls.Add(this.dataGridView1);
             this.pnlInventoryMovements.Controls.Add(this.btnStockOut);
@@ -406,61 +397,17 @@
             this.pnlInventoryMovements.TabIndex = 43;
             this.pnlInventoryMovements.Tag = "";
             // 
-            // label13
-            // 
-            this.label13.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.label13.AutoSize = true;
-            this.label13.Font = new System.Drawing.Font("Segoe UI", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label13.Location = new System.Drawing.Point(913, 106);
-            this.label13.Name = "label13";
-            this.label13.Size = new System.Drawing.Size(25, 17);
-            this.label13.TabIndex = 66;
-            this.label13.Text = "To:";
-            // 
-            // label6
-            // 
-            this.label6.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.label6.AutoSize = true;
-            this.label6.Font = new System.Drawing.Font("Segoe UI", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label6.Location = new System.Drawing.Point(705, 106);
-            this.label6.Name = "label6";
-            this.label6.Size = new System.Drawing.Size(41, 17);
-            this.label6.TabIndex = 65;
-            this.label6.Text = "From:";
-            // 
-            // dateTimePicker2
-            // 
-            this.dateTimePicker2.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.dateTimePicker2.CustomFormat = "MM/dd/yyyy";
-            this.dateTimePicker2.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.dateTimePicker2.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
-            this.dateTimePicker2.Location = new System.Drawing.Point(705, 127);
-            this.dateTimePicker2.Name = "dateTimePicker2";
-            this.dateTimePicker2.Size = new System.Drawing.Size(200, 30);
-            this.dateTimePicker2.TabIndex = 64;
-            // 
             // comboBox1
             // 
             this.comboBox1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.comboBox1.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.comboBox1.FormattingEnabled = true;
-            this.comboBox1.Location = new System.Drawing.Point(499, 127);
+            this.comboBox1.Location = new System.Drawing.Point(818, 127);
             this.comboBox1.Name = "comboBox1";
-            this.comboBox1.Size = new System.Drawing.Size(200, 31);
+            this.comboBox1.Size = new System.Drawing.Size(297, 31);
             this.comboBox1.TabIndex = 63;
             this.comboBox1.Tag = "";
             this.comboBox1.Text = "Movement Types";
-            // 
-            // dateTimePicker1
-            // 
-            this.dateTimePicker1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.dateTimePicker1.CustomFormat = "MM/dd/yyyy";
-            this.dateTimePicker1.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.dateTimePicker1.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
-            this.dateTimePicker1.Location = new System.Drawing.Point(916, 127);
-            this.dateTimePicker1.Name = "dateTimePicker1";
-            this.dateTimePicker1.Size = new System.Drawing.Size(200, 30);
-            this.dateTimePicker1.TabIndex = 62;
             // 
             // panel8
             // 
@@ -839,7 +786,7 @@
             // panel20
             // 
             this.panel20.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.panel20.Controls.Add(this.btnView);
+            this.panel20.Controls.Add(this.btnSavedQuotation);
             this.panel20.Controls.Add(this.button11);
             this.panel20.Controls.Add(this.button12);
             this.panel20.Controls.Add(this.button13);
@@ -857,19 +804,19 @@
             this.panel20.Size = new System.Drawing.Size(549, 675);
             this.panel20.TabIndex = 41;
             // 
-            // btnView
+            // btnSavedQuotation
             // 
-            this.btnView.BackColor = System.Drawing.Color.White;
-            this.btnView.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
-            this.btnView.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.btnView.ForeColor = System.Drawing.Color.Black;
-            this.btnView.Location = new System.Drawing.Point(231, 622);
-            this.btnView.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
-            this.btnView.Name = "btnView";
-            this.btnView.Size = new System.Drawing.Size(164, 34);
-            this.btnView.TabIndex = 43;
-            this.btnView.Text = "Saved Quotation";
-            this.btnView.UseVisualStyleBackColor = false;
+            this.btnSavedQuotation.BackColor = System.Drawing.Color.White;
+            this.btnSavedQuotation.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnSavedQuotation.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnSavedQuotation.ForeColor = System.Drawing.Color.Black;
+            this.btnSavedQuotation.Location = new System.Drawing.Point(231, 622);
+            this.btnSavedQuotation.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
+            this.btnSavedQuotation.Name = "btnSavedQuotation";
+            this.btnSavedQuotation.Size = new System.Drawing.Size(164, 34);
+            this.btnSavedQuotation.TabIndex = 43;
+            this.btnSavedQuotation.Text = "Saved Quotation";
+            this.btnSavedQuotation.UseVisualStyleBackColor = false;
             // 
             // button11
             // 
@@ -1831,7 +1778,6 @@
             this.pnlQuotation.Controls.Add(this.btnDelete);
             this.pnlQuotation.Controls.Add(this.button1);
             this.pnlQuotation.Controls.Add(this.panel9);
-            this.pnlQuotation.Controls.Add(this.label68);
             this.pnlQuotation.Controls.Add(this.dataGridView7);
             this.pnlQuotation.Controls.Add(this.label69);
             this.pnlQuotation.Location = new System.Drawing.Point(273, 0);
@@ -1846,7 +1792,7 @@
             this.btnDelete.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
             this.btnDelete.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnDelete.ForeColor = System.Drawing.Color.Black;
-            this.btnDelete.Location = new System.Drawing.Point(778, 124);
+            this.btnDelete.Location = new System.Drawing.Point(15, 124);
             this.btnDelete.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.btnDelete.Name = "btnDelete";
             this.btnDelete.Size = new System.Drawing.Size(167, 34);
@@ -1860,7 +1806,7 @@
             this.button1.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
             this.button1.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.button1.ForeColor = System.Drawing.Color.White;
-            this.button1.Location = new System.Drawing.Point(950, 124);
+            this.button1.Location = new System.Drawing.Point(188, 123);
             this.button1.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.button1.Name = "button1";
             this.button1.Size = new System.Drawing.Size(167, 34);
@@ -1889,17 +1835,6 @@
             this.label58.Size = new System.Drawing.Size(178, 45);
             this.label58.TabIndex = 30;
             this.label58.Text = "Quotation";
-            // 
-            // label68
-            // 
-            this.label68.AutoSize = true;
-            this.label68.Font = new System.Drawing.Font("Segoe UI Semibold", 13.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label68.ForeColor = System.Drawing.Color.Black;
-            this.label68.Location = new System.Drawing.Point(15, 124);
-            this.label68.Name = "label68";
-            this.label68.Size = new System.Drawing.Size(188, 31);
-            this.label68.TabIndex = 44;
-            this.label68.Text = "Saved Quotation";
             // 
             // dataGridView7
             // 
@@ -1935,13 +1870,13 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.ClientSize = new System.Drawing.Size(1409, 804);
             this.Controls.Add(this.pnlNavigator);
+            this.Controls.Add(this.pnlInventoryMovements);
+            this.Controls.Add(this.pnlPriceCalculator);
+            this.Controls.Add(this.pnlPOSTerminal);
             this.Controls.Add(this.pnlDashboard);
             this.Controls.Add(this.pnlProducts);
             this.Controls.Add(this.pnlCategories);
             this.Controls.Add(this.pnlQuotation);
-            this.Controls.Add(this.pnlInventoryMovements);
-            this.Controls.Add(this.pnlPriceCalculator);
-            this.Controls.Add(this.pnlPOSTerminal);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.Name = "frmMain";
@@ -2095,11 +2030,10 @@
         private System.Windows.Forms.Panel pnlQuotation;
         private System.Windows.Forms.Panel panel9;
         private System.Windows.Forms.Label label58;
-        private System.Windows.Forms.Label label68;
         private System.Windows.Forms.DataGridView dataGridView7;
         private System.Windows.Forms.Label label69;
         private System.Windows.Forms.Button button1;
-        private System.Windows.Forms.Button btnView;
+        private System.Windows.Forms.Button btnSavedQuotation;
         private System.Windows.Forms.Panel panel2;
         private System.Windows.Forms.Label lblMarginUsed;
         private System.Windows.Forms.TextBox lblSuggestedPrice;
@@ -2146,10 +2080,6 @@
         private System.Windows.Forms.Label label10;
         private System.Windows.Forms.TextBox cboMarkUpPercent;
         private System.Windows.Forms.ComboBox comboBox1;
-        private System.Windows.Forms.DateTimePicker dateTimePicker1;
-        private System.Windows.Forms.DateTimePicker dateTimePicker2;
-        private System.Windows.Forms.Label label13;
-        private System.Windows.Forms.Label label6;
     }
 }
 
