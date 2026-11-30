@@ -38,7 +38,7 @@ namespace SmartSupply
                     }
 
                     var log = new SqlCommand(
-                        "INSERT INTO Transactions_log (product_id, transaction_type, quantity, remarks) " +
+                        "INSERT INTO inventory_movements (product_id, transaction_type, quantity, remarks) " +
                         "VALUES (@id, @type, @quantity, @remarks)", conn, tx);
                     log.Parameters.AddWithValue("@id", productId);
                     log.Parameters.AddWithValue("@type", type);

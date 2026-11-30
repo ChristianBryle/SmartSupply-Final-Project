@@ -754,7 +754,7 @@ namespace SmartSupply
             dataGridView1.DataSource = DBconnection.Query(
                 "SELECT t.transaction_id AS [ID], t.transaction_date AS [Date], p.product_name AS [Product], " +
                 "t.transaction_type AS [Type], t.quantity AS [Quantity], t.remarks AS [Remarks] " +
-                "FROM Transactions_log t JOIN products p ON p.product_id = t.product_id " +
+                "FROM inventory_movements t JOIN products p ON p.product_id = t.product_id " +
                 "ORDER BY t.transaction_date ASC, t.transaction_id ASC");
         }
 
@@ -886,7 +886,7 @@ namespace SmartSupply
                 return;
 
             DBconnection.Execute(
-                "DELETE FROM Transactions_log WHERE product_id = @id; DELETE FROM sale_items WHERE product_id = @id; DELETE FROM products WHERE product_id = @id;",
+                "DELETE FROM inventory_movements WHERE product_id = @id; DELETE FROM sale_items WHERE product_id = @id; DELETE FROM products WHERE product_id = @id;",
                 new SqlParameter("@id", id.Value));
             RefreshAll();
         }
@@ -1165,7 +1165,7 @@ namespace SmartSupply
 
                         using (SqlCommand cmd = new SqlCommand(
                             "INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES (@sid, @pid, @qty, @price); " +
-                            "INSERT INTO Transactions_log (product_id, transaction_type, quantity, remarks) VALUES (@pid, 'Stock Out', @qty, @remarks);", conn, tx))
+                            "INSERT INTO inventory_movements (product_id, transaction_type, quantity, remarks) VALUES (@pid, 'Stock Out', @qty, @remarks);", conn, tx))
                         {
                             cmd.Parameters.AddWithValue("@sid", saleId);
                             cmd.Parameters.AddWithValue("@pid", productId);

@@ -35,7 +35,7 @@ namespace SmartSupply
             try
             {
                 object found = DBconnection.Scalar(
-                    "SELECT user_id FROM users WHERE username = @username AND password_hash = @hash",
+                    "SELECT user_id FROM admins WHERE username = @username AND password_hash = @hash",
                     new SqlParameter("@username", username),
                     new SqlParameter("@hash", DBconnection.HashPassword(password)));
 
