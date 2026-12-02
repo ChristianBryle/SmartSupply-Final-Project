@@ -160,6 +160,7 @@
             this.dataGridView7 = new System.Windows.Forms.DataGridView();
             this.label69 = new System.Windows.Forms.Label();
             this.maskedTextBox2 = new System.Windows.Forms.MaskedTextBox();
+            this.button3 = new System.Windows.Forms.Button();
             this.pnlNavigator.SuspendLayout();
             this.pnlInventoryMovements.SuspendLayout();
             this.panel8.SuspendLayout();
@@ -490,6 +491,7 @@
             // pnlCategories
             // 
             this.pnlCategories.BackColor = System.Drawing.Color.White;
+            this.pnlCategories.Controls.Add(this.button3);
             this.pnlCategories.Controls.Add(this.panel15);
             this.pnlCategories.Controls.Add(this.button2);
             this.pnlCategories.Controls.Add(this.btnAddCategory);
@@ -530,7 +532,7 @@
             this.button2.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
             this.button2.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.button2.ForeColor = System.Drawing.Color.Black;
-            this.button2.Location = new System.Drawing.Point(455, 124);
+            this.button2.Location = new System.Drawing.Point(604, 124);
             this.button2.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.button2.Name = "button2";
             this.button2.Size = new System.Drawing.Size(171, 34);
@@ -555,7 +557,7 @@
             // 
             // textBox1
             // 
-            this.textBox1.Font = new System.Drawing.Font("Segoe UI Light", 10.2F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.textBox1.Font = new System.Drawing.Font("Segoe UI", 10.2F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.textBox1.Location = new System.Drawing.Point(15, 126);
             this.textBox1.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.textBox1.Name = "textBox1";
@@ -1865,18 +1867,32 @@
             this.maskedTextBox2.Size = new System.Drawing.Size(100, 22);
             this.maskedTextBox2.TabIndex = 61;
             // 
+            // button3
+            // 
+            this.button3.BackColor = System.Drawing.Color.White;
+            this.button3.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.button3.Font = new System.Drawing.Font("Segoe UI Semibold", 10.2F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.button3.ForeColor = System.Drawing.Color.Black;
+            this.button3.Location = new System.Drawing.Point(464, 124);
+            this.button3.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
+            this.button3.Name = "button3";
+            this.button3.Size = new System.Drawing.Size(128, 34);
+            this.button3.TabIndex = 58;
+            this.button3.Text = "Edit Selected";
+            this.button3.UseVisualStyleBackColor = false;
+            // 
             // frmMain
             // 
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             this.ClientSize = new System.Drawing.Size(1409, 804);
             this.Controls.Add(this.pnlNavigator);
-            this.Controls.Add(this.pnlInventoryMovements);
-            this.Controls.Add(this.pnlPriceCalculator);
-            this.Controls.Add(this.pnlPOSTerminal);
             this.Controls.Add(this.pnlDashboard);
             this.Controls.Add(this.pnlProducts);
             this.Controls.Add(this.pnlCategories);
             this.Controls.Add(this.pnlQuotation);
+            this.Controls.Add(this.pnlInventoryMovements);
+            this.Controls.Add(this.pnlPriceCalculator);
+            this.Controls.Add(this.pnlPOSTerminal);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Margin = new System.Windows.Forms.Padding(3, 2, 3, 2);
             this.Name = "frmMain";
@@ -2080,6 +2096,7 @@
         private System.Windows.Forms.Label label10;
         private System.Windows.Forms.TextBox cboMarkUpPercent;
         private System.Windows.Forms.ComboBox comboBox1;
+        private System.Windows.Forms.Button button3;
     }
 }
 

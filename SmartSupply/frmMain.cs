@@ -53,6 +53,7 @@ namespace SmartSupply
             }
 
             button2.Click += btnDeleteCategory_Click;
+            button3.Click += btnEditCategory_Click;   // "Edit Selected" in Categories
             button7.Click += btnDeleteProduct_Click;
             button9.Click += btnSearchProduct_Click;
             textBox2.KeyDown += (s, args) => { if (args.KeyCode == Keys.Enter) LoadProducts(); };
@@ -68,10 +69,59 @@ namespace SmartSupply
             // Attach emoji validation to text inputs
             EmojiValidator.AttachValidation(textBox1, showWarning: true);  // Category name
             EmojiValidator.AttachValidation(textBox2, showWarning: true);  // Product search
-              
 
             InitCart();
+            InitMovementTypeFilter();
             RefreshAll();
+        }
+
+        // ---------------- Inventory Movements: Movement Types filter ----------------
+        // comboBox1 lists "All Types", every row of movement_types, and "Quotation".
+        // The grid reads the transaction_log view (stock movements + saved quotations).
+
+        private bool _loadingMovementTypes;
+
+        private void InitMovementTypeFilter()
+        {
+            _loadingMovementTypes = true;
+            try
+            {
+                comboBox1.DropDownStyle = ComboBoxStyle.DropDownList;
+                comboBox1.Items.Clear();
+                comboBox1.Items.Add("All Types");
+                try
+                {
+                    foreach (DataRow r in DBconnection.Query("SELECT type_name FROM movement_types ORDER BY type_id").Rows)
+                        comboBox1.Items.Add(r["type_name"].ToString());
+                }
+                catch (SqlException ex)
+                {
+                    MessageBox.Show("Could not load movement types.\n" + ex.Message, "Inventory Movements",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                comboBox1.Items.Add("Quotation");
+                comboBox1.SelectedIndex = 0;
+            }
+            finally
+            {
+                _loadingMovementTypes = false;
+            }
+
+            comboBox1.SelectedIndexChanged += MovementType_Changed;
+        }
+
+        private void MovementType_Changed(object sender, EventArgs e)
+        {
+            if (_loadingMovementTypes)
+                return;
+            try
+            {
+                LoadMovements();
+            }
+            catch (SqlException ex)
+            {
+                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void InitializePriceCalculator()
@@ -99,7 +149,7 @@ namespace SmartSupply
             cboProductMargin.SelectedIndexChanged -= cboProductMargin_Changed;
             cboProductMargin.SelectedIndexChanged += cboProductMargin_Changed;
             cboProductMargin.TextChanged -= cboProductMargin_Changed;
-            cboProductMargin.TextChanged += cboProductMargin_Changed    ;
+            cboProductMargin.TextChanged += cboProductMargin_Changed;
 
             nudTotalCostMarkUp.ValueChanged -= MarkupInput_Changed;
             nudTotalCostMarkUp.ValueChanged += MarkupInput_Changed;
@@ -574,7 +624,7 @@ namespace SmartSupply
         private static DataTable GetProductsTable()
         {
             return DBconnection.Query(
-                "SELECT product_id, product_name, quantity, unit_price FROM products ORDER BY product_name");
+                "SELECT product_id, product_name, quantity, unit_price FROM products WHERE is_active = 1 ORDER BY product_name");
         }
 
         private static bool TryGetPercent(TextBox textBox, out decimal percent)
@@ -726,7 +776,7 @@ namespace SmartSupply
         {
             dataGridView5.DataSource = DBconnection.Query(
                 "SELECT product_id AS [ID], product_name AS [Product], quantity AS [Stock], unit_price AS [Price] " +
-                "FROM products WHERE quantity > 0 ORDER BY product_name");
+                "FROM products WHERE is_active = 1 AND quantity > 0 ORDER BY product_name");
             dataGridView5.Columns["ID"].Visible = false;
             dataGridView5.Columns["Price"].DefaultCellStyle.Format = "N2";
         }
@@ -737,7 +787,7 @@ namespace SmartSupply
                 "SELECT p.product_id AS [ID], p.product_name AS [Product], c.category_name AS [Category], " +
                 "p.quantity AS [Stock], p.reorder_level AS [Reorder Level], p.unit_price AS [Price] " +
                 "FROM products p LEFT JOIN categories c ON c.category_id = p.category_id " +
-                "WHERE p.product_name LIKE @search OR c.category_name LIKE @search ORDER BY p.product_name",
+                "WHERE p.is_active = 1 AND (p.product_name LIKE @search OR c.category_name LIKE @search) ORDER BY p.product_name",
                 new SqlParameter("@search", "%" + textBox2.Text.Trim() + "%"));
         }
 
@@ -745,30 +795,38 @@ namespace SmartSupply
         {
             dataGridView2.DataSource = DBconnection.Query(
                 "SELECT c.category_id AS [ID], c.category_name AS [Category], " +
-                "(SELECT COUNT(*) FROM products p WHERE p.category_id = c.category_id) AS [Products] " +
+                "(SELECT COUNT(*) FROM products p WHERE p.category_id = c.category_id AND p.is_active = 1) AS [Products] " +
                 "FROM categories c ORDER BY c.category_name");
         }
 
         private void LoadMovements()
         {
+            // "All Types" (index 0) means no filter.
+            string type = comboBox1.SelectedIndex > 0 ? comboBox1.SelectedItem as string : null;
+
             dataGridView1.DataSource = DBconnection.Query(
-                "SELECT t.transaction_id AS [ID], t.transaction_date AS [Date], p.product_name AS [Product], " +
-                "t.transaction_type AS [Type], t.quantity AS [Quantity], t.remarks AS [Remarks] " +
-                "FROM inventory_movements t JOIN products p ON p.product_id = t.product_id " +
-                "ORDER BY t.transaction_date ASC, t.transaction_id ASC");
+                "SELECT log_date AS [Date], product_name AS [Product], log_type AS [Type], direction AS [Direction], " +
+                "quantity AS [Quantity], remarks AS [Remarks], recorded_by AS [Recorded By] " +
+                "FROM transaction_log " +
+                "WHERE (@type IS NULL OR log_type = @type) " +
+                "ORDER BY log_date ASC",
+                new SqlParameter("@type", SqlDbType.VarChar, 30) { Value = (object)type ?? DBNull.Value });
+
+            if (dataGridView1.Columns.Contains("Date"))
+                dataGridView1.Columns["Date"].DefaultCellStyle.Format = "MM/dd/yyyy hh:mm tt";
         }
 
         private void LoadDashboard()
         {
-            label47.Text = Convert.ToInt32(DBconnection.Scalar("SELECT COUNT(*) FROM products")).ToString();
-            label50.Text = Convert.ToInt32(DBconnection.Scalar("SELECT COUNT(*) FROM products WHERE quantity <= reorder_level")).ToString();
+            label47.Text = Convert.ToInt32(DBconnection.Scalar("SELECT COUNT(*) FROM products WHERE is_active = 1")).ToString();
+            label50.Text = Convert.ToInt32(DBconnection.Scalar("SELECT COUNT(*) FROM products WHERE is_active = 1 AND quantity <= reorder_level")).ToString();
             label54.Text = Convert.ToInt32(DBconnection.Scalar("SELECT COUNT(*) FROM sales")).ToString();
 
             dataGridView6.DataSource = DBconnection.Query(
                 "SELECT p.product_name AS [Product], c.category_name AS [Category], " +
                 "p.quantity AS [Stock], p.reorder_level AS [Reorder Level] " +
                 "FROM products p LEFT JOIN categories c ON c.category_id = p.category_id " +
-                "WHERE p.quantity <= p.reorder_level ORDER BY p.quantity, p.product_name");
+                "WHERE p.is_active = 1 AND p.quantity <= p.reorder_level ORDER BY p.quantity, p.product_name");
         }
 
         private void LoadQuotations()
@@ -780,7 +838,7 @@ namespace SmartSupply
                 "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], " +
                 "q.quotation_date AS [Date], u.username AS [Created By], " +
                 "ISNULL((SELECT SUM(i.quantity * i.unit_price) FROM quotation_items i WHERE i.quotation_id = q.quotation_id), 0) AS [Total] " +
-                "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
+                "FROM quotations q LEFT JOIN admins u ON u.user_id = q.created_by " +
                 "ORDER BY q.quotation_id DESC");
 
             dataGridView7.Columns["ID"].Visible = false;
@@ -882,11 +940,12 @@ namespace SmartSupply
                 MessageBox.Show("Please select a product.", "Products", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            if (MessageBox.Show("Delete the selected product and its transaction history?", "Products", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (MessageBox.Show("Remove the selected product?\nIt will be hidden from the catalog and POS, but its sales, quotations and movement history are kept.", "Products", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
+            // Soft delete (is_active = 0): past sales, quotations and movements still point to this product.
             DBconnection.Execute(
-                "DELETE FROM inventory_movements WHERE product_id = @id; DELETE FROM sale_items WHERE product_id = @id; DELETE FROM products WHERE product_id = @id;",
+                "UPDATE products SET is_active = 0 WHERE product_id = @id",
                 new SqlParameter("@id", id.Value));
             RefreshAll();
         }
@@ -917,6 +976,25 @@ namespace SmartSupply
             DBconnection.Execute("INSERT INTO categories (category_name) VALUES (@name)", new SqlParameter("@name", name));
             textBox1.Clear();
             RefreshAll();
+        }
+
+        private void btnEditCategory_Click(object sender, EventArgs e)
+        {
+            int? id = SelectedId(dataGridView2, "ID");
+            if (id == null)
+            {
+                MessageBox.Show("Please select a category.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (EditCategory editCategory = new EditCategory(id.Value))
+            {
+                if (editCategory.ShowDialog(this) == DialogResult.OK)
+                {
+                    RefreshAll();   // updates the Categories, Products and Dashboard grids
+                    MessageBox.Show("Category updated successfully.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
         }
 
         private void btnDeleteCategory_Click(object sender, EventArgs e)
@@ -997,7 +1075,7 @@ namespace SmartSupply
 
         private void button1_Click(object sender, EventArgs e)
         {
-            Stockin stockin = new Stockin();
+            Stockin stockin = new Stockin(currentUserId);
             if (stockin.ShowDialog(this) == DialogResult.OK)
                 RefreshAll();
         }
@@ -1024,7 +1102,7 @@ namespace SmartSupply
 
         private void btnStockOut_Click(object sender, EventArgs e)
         {
-            StockOut stockOut = new StockOut();
+            StockOut stockOut = new StockOut(currentUserId);
             if (stockOut.ShowDialog(this) == DialogResult.OK)
                 RefreshAll();
         }
@@ -1165,13 +1243,14 @@ namespace SmartSupply
 
                         using (SqlCommand cmd = new SqlCommand(
                             "INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES (@sid, @pid, @qty, @price); " +
-                            "INSERT INTO inventory_movements (product_id, transaction_type, quantity, remarks) VALUES (@pid, 'Stock Out', @qty, @remarks);", conn, tx))
+                            "INSERT INTO inventory_movements (product_id, type_id, quantity, sale_id, created_by) " +
+                            "SELECT @pid, type_id, @qty, @sid, @user FROM movement_types WHERE type_name = 'Sale';", conn, tx))
                         {
                             cmd.Parameters.AddWithValue("@sid", saleId);
                             cmd.Parameters.AddWithValue("@pid", productId);
                             cmd.Parameters.AddWithValue("@qty", qty);
                             cmd.Parameters.AddWithValue("@price", r.Field<decimal>("Price"));
-                            cmd.Parameters.AddWithValue("@remarks", "POS Sale " + saleNumber);
+                            cmd.Parameters.AddWithValue("@user", currentUserId);
                             cmd.ExecuteNonQuery();
                         }
                     }
@@ -1204,7 +1283,7 @@ namespace SmartSupply
                     if (optionsForm.ShowDialog(this) == DialogResult.OK)
                     {
                         string action = optionsForm.ReceiptAction;
-                        
+
                         if (action == "DownloadAndPrint" || action == "PrintOnly")
                         {
                             PrintReceipt(receiptPath);
@@ -1303,6 +1382,7 @@ namespace SmartSupply
                     cart.Rows.Clear();
                     UpdateCartTotal();
                     RefreshAll();
+                    LoadQuotations();
                 }
             }
             catch (SqlException ex)

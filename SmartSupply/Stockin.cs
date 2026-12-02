@@ -14,16 +14,21 @@ namespace SmartSupply
     {
         private Label lblStockAvailable;
 
-        public Stockin()
+        private readonly int userId;
+
+        public Stockin() : this(0) { }
+
+        public Stockin(int userId)
         {
             InitializeComponent();
+            this.userId = userId;
             StockMovement.Setup(comboBox1, numericUpDown1);
 
             // Attach emoji validation to remarks field
             EmojiValidator.AttachValidation(textBox1, showWarning: true);
 
             comboBox1.SelectedIndexChanged += ComboBox1_SelectedIndexChanged;
-            btnSaveProduct.Click += (s, e) => StockMovement.Save(this, comboBox1, numericUpDown1, textBox1, "Stock In");
+            btnSaveProduct.Click += (s, e) => StockMovement.Save(this, comboBox1, numericUpDown1, textBox1, "Stock In", userId);
 
             // Set the stock available label - find it in the form controls
             foreach (Control control in this.Controls)

@@ -71,8 +71,8 @@ namespace SmartSupply
             try
             {
                 DataTable quotationData = DBconnection.Query(
-                    "SELECT q.quotation_number, q.quotation_name, q.quotation_date, u.username " +
-                    "FROM quotations q LEFT JOIN users u ON u.user_id = q.created_by " +
+                    "SELECT q.quotation_number, q.quotation_date, u.username " +
+                    "FROM quotations q LEFT JOIN admins u ON u.user_id = q.created_by " +
                     "WHERE q.quotation_id = @id",
                     new SqlParameter("@id", quotationId));
 
@@ -84,12 +84,11 @@ namespace SmartSupply
 
                 DataRow row = quotationData.Rows[0];
                 string quotationNumber = row["quotation_number"].ToString();
-                string quotationName = row["quotation_name"].ToString();
                 DateTime quotationDate = Convert.ToDateTime(row["quotation_date"]);
                 string createdBy = row["username"] != DBNull.Value ? row["username"].ToString() : "Unknown";
 
                 // Generate PDF
-                string pdfPath = QuotationPdf.Save(quotationId, quotationNumber, quotationName, quotationDate, createdBy);
+                string pdfPath = QuotationPdf.Save(quotationId, quotationNumber, quotationDate, createdBy);
 
                 MessageBox.Show($"Quotation saved successfully.\nFile: {pdfPath}", "Download Quotation", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

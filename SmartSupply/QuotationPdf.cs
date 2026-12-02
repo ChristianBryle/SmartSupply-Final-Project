@@ -21,11 +21,11 @@ namespace SmartSupply
             return FolderPath;
         }
 
-        public static string Save(int quotationId, string quotationNumber, string quotationName, DateTime quotationDate, string createdBy)
+        public static string Save(int quotationId, string quotationNumber, DateTime quotationDate, string createdBy)
         {
             // Get quotation items from database
             DataTable items = DBconnection.Query(
-                "SELECT p.product_name AS [Product], i.quantity AS [Qty], i.unit_price AS [Price], i.total_price AS [Total] " +
+                "SELECT p.product_name AS [Product], i.quantity AS [Qty], i.unit_price AS [Price], (i.quantity * i.unit_price) AS [Total] " +
                 "FROM quotation_items i JOIN products p ON p.product_id = i.product_id " +
                 "WHERE i.quotation_id = @id ORDER BY p.product_name",
                 new SqlParameter("@id", quotationId));
@@ -36,7 +36,7 @@ namespace SmartSupply
                 grandTotal += row.Field<decimal>("Total");
             }
 
-            string fileName = $"{quotationNumber}_{quotationName}.pdf";
+            string fileName = $"{quotationNumber}.pdf";
             string path = Path.Combine(GetQuotationFolder(), fileName);
 
             using (PdfDocument document = new PdfDocument())
@@ -65,8 +65,6 @@ namespace SmartSupply
 
                     // Quotation Details
                     gfx.DrawString("Quotation No: " + quotationNumber, normal, XBrushes.Black, left, y);
-                    y += 16;
-                    gfx.DrawString("Quotation Name: " + quotationName, normal, XBrushes.Black, left, y);
                     y += 16;
                     gfx.DrawString("Date: " + quotationDate.ToString("yyyy-MM-dd"), normal, XBrushes.Black, left, y);
                     y += 16;

@@ -15,9 +15,14 @@ namespace SmartSupply
         private Label lblStockAvailable;
         private int currentStockAvailable = 0;
 
-        public StockOut()
+        private readonly int userId;
+
+        public StockOut() : this(0) { }
+
+        public StockOut(int userId)
         {
             InitializeComponent();
+            this.userId = userId;
             StockMovement.Setup(comboBox1, numericUpDown1);
 
             // Attach emoji validation to remarks field
@@ -84,7 +89,7 @@ namespace SmartSupply
                 return;
             }
 
-            StockMovement.Save(this, comboBox1, numericUpDown1, textBox1, "Stock Out");
+            StockMovement.Save(this, comboBox1, numericUpDown1, textBox1, "Stock Out", userId);
         }
 
         private void UpdateStockLabel(int stock)
