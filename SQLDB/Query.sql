@@ -58,6 +58,20 @@ GO
 -- ---------------------------------------------------------------------
 -- 4. quotations (header)    5. quotation_items (lines)
 -- ---------------------------------------------------------------------
+CREATE TABLE inventory_movements (
+    transaction_id    INT IDENTITY(1,1) PRIMARY KEY,
+    product_id        INT NOT NULL,
+    transaction_type  VARCHAR(10) NOT NULL
+        CHECK (transaction_type IN ('Stock In', 'Stock Out')),
+    quantity          INT NOT NULL CHECK (quantity > 0),
+    transaction_date  DATETIME NOT NULL DEFAULT GETDATE(),
+    remarks           VARCHAR(255),
+
+    CONSTRAINT FK_translog_products
+        FOREIGN KEY (product_id) REFERENCES products(product_id)
+);
+GO
+
 CREATE TABLE quotations (
     quotation_id      INT IDENTITY(1,1) PRIMARY KEY,
     quotation_number  AS ('QT-' + RIGHT('000000' + CAST(quotation_id AS VARCHAR(10)), 6)) PERSISTED,
