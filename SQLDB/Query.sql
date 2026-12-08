@@ -4,10 +4,9 @@ GO
 
 USE SmartSupplyDB;
 GO
-
--- ---------------------------------------------------------------------
--- 1. admins : 
--- ---------------------------------------------------------------------
+-- =============================================
+-- Admins Table
+-- =============================================
 CREATE TABLE admins (
     user_id        INT IDENTITY(1,1) PRIMARY KEY,
     username       VARCHAR(50)  NOT NULL,
@@ -17,26 +16,21 @@ CREATE TABLE admins (
 );
 GO
 
--- default login:  admin / admin123
 INSERT INTO admins (username, password_hash)
 VALUES ('admin', LOWER(CONVERT(VARCHAR(64), HASHBYTES('SHA2_256', 'admin123'), 2)));
 GO
 
--- ---------------------------------------------------------------------
--- 2. categories
--- ---------------------------------------------------------------------
 CREATE TABLE categories (
     category_id    INT IDENTITY(1,1) PRIMARY KEY,
     category_name  VARCHAR(100) NOT NULL,
-    description    VARCHAR(255) NULL,
 
     CONSTRAINT UQ_categories_name UNIQUE (category_name)
 );
 GO
 
--- ---------------------------------------------------------------------
--- 3. products : 
--- ---------------------------------------------------------------------
+-- ===============================================
+-- Products Table
+-- ===============================================
 CREATE TABLE products (
     product_id     INT IDENTITY(1,1) PRIMARY KEY,
     product_name   VARCHAR(100)  NOT NULL,
@@ -55,23 +49,9 @@ CREATE TABLE products (
 );
 GO
 
--- ---------------------------------------------------------------------
--- 4. quotations (header)    5. quotation_items (lines)
--- ---------------------------------------------------------------------
-CREATE TABLE inventory_movements (
-    transaction_id    INT IDENTITY(1,1) PRIMARY KEY,
-    product_id        INT NOT NULL,
-    transaction_type  VARCHAR(10) NOT NULL
-        CHECK (transaction_type IN ('Stock In', 'Stock Out')),
-    quantity          INT NOT NULL CHECK (quantity > 0),
-    transaction_date  DATETIME NOT NULL DEFAULT GETDATE(),
-    remarks           VARCHAR(255),
-
-    CONSTRAINT FK_translog_products
-        FOREIGN KEY (product_id) REFERENCES products(product_id)
-);
-GO
-
+-- ===============================================
+-- Quotations Table AND Quotation Items Table
+-- ===============================================
 CREATE TABLE quotations (
     quotation_id      INT IDENTITY(1,1) PRIMARY KEY,
     quotation_number  AS ('QT-' + RIGHT('000000' + CAST(quotation_id AS VARCHAR(10)), 6)) PERSISTED,
@@ -100,20 +80,17 @@ CREATE TABLE quotation_items (
 );
 GO
 
--- ---------------------------------------------------------------------
--- 6. sales (header)  +  7. sale_items (lines)
--- ---------------------------------------------------------------------
+-- ===============================================
+-- Sales Table AND Sales Items Table
+-- ===============================================
 CREATE TABLE sales (
     sale_id        INT IDENTITY(1,1) PRIMARY KEY,
     sale_number    AS ('OR-' + RIGHT('000000' + CAST(sale_id AS VARCHAR(10)), 6)) PERSISTED,
     sale_date      DATETIME      NOT NULL CONSTRAINT DF_sales_date DEFAULT GETDATE(),
-    total_amount   DECIMAL(12,2) NOT NULL,
     cash_received  DECIMAL(12,2) NOT NULL,
     created_by     INT           NOT NULL,
     receipt_path   VARCHAR(400)  NULL,
 
-    CONSTRAINT CK_sales_total CHECK (total_amount >= 0),
-    CONSTRAINT CK_sales_cash  CHECK (cash_received >= total_amount),
     CONSTRAINT FK_sales_admins
         FOREIGN KEY (created_by) REFERENCES admins(user_id)
 );
@@ -136,9 +113,9 @@ CREATE TABLE sale_items (
 );
 GO
 
--- ---------------------------------------------------------------------
--- 8. movement_types : lookup table (direction +1 adds stock, -1 removes)
--- ---------------------------------------------------------------------
+-- ===============================================
+-- Movement Types Table AND INSERT Movement Types
+-- ===============================================
 CREATE TABLE movement_types (
     type_id    INT IDENTITY(1,1) PRIMARY KEY,
     type_name  VARCHAR(30) NOT NULL,
@@ -152,43 +129,40 @@ GO
 INSERT INTO movement_types (type_name, direction) VALUES
     ('Stock In',           1),   
     ('Stock Out',         -1),   
-    ('Sale',              -1);   
+    ('Sale',              -1)
 GO
 
--- ---------------------------------------------------------------------
--- 9. inventory_movements : every stock change, who made it, and why
--- ---------------------------------------------------------------------
+-- ===============================================
+-- Inventory Movements table
+-- ===============================================
 CREATE TABLE inventory_movements (
     movement_id    INT IDENTITY(1,1) PRIMARY KEY,
     product_id     INT          NOT NULL,
-    type_id        INT          NOT NULL,
-    quantity       INT          NOT NULL,                
+    type_id        INT          NOT NULL,     
+    Quantity       INT          NOT NULL,
     movement_date  DATETIME     NOT NULL CONSTRAINT DF_movements_date DEFAULT GETDATE(),
-    sale_id        INT          NULL,                   
+    sale_id        INT          NULL, 
     created_by     INT          NOT NULL,
     remarks        VARCHAR(255) NULL,
 
-    CONSTRAINT CK_movements_qty CHECK (quantity > 0),
     CONSTRAINT FK_movements_products
         FOREIGN KEY (product_id) REFERENCES products(product_id),
     CONSTRAINT FK_movements_types
         FOREIGN KEY (type_id) REFERENCES movement_types(type_id),
     CONSTRAINT FK_movements_sales
-        FOREIGN KEY (sale_id) REFERENCES sales(sale_id),
-    CONSTRAINT FK_movements_admins
-        FOREIGN KEY (created_by) REFERENCES admins(user_id)
+        FOREIGN KEY (sale_id) REFERENCES sales(sale_id)
 );
 GO
 
--- ---------------------------------------------------------------------
--- 10. transaction_log (VIEW) : 
--- ---------------------------------------------------------------------
+-- ===============================================
+-- Transaction log VIEW
+-- ===============================================
 CREATE OR ALTER VIEW transaction_log AS
-SELECT  m.movement_date  AS log_date,
-        p.product_name,
+SELECT  p.product_name,
         t.type_name      AS log_type,
         CASE t.direction WHEN 1 THEN 'In' WHEN -1 THEN 'Out' ELSE 'None' END AS direction,
         m.quantity,
+        m.movement_date  AS log_date,
         CASE WHEN m.sale_id IS NOT NULL
              THEN 'Sold through POS terminal'      
              ELSE m.remarks                       
@@ -201,11 +175,11 @@ JOIN admins         a ON a.user_id    = m.created_by
 
 UNION ALL
 
-SELECT  q.quotation_date,
-        p.product_name,
+SELECT  p.product_name,
         'Quotation',
         'None',
         i.quantity,
+        q.quotation_date,
         'Saved a quotation',  
         a.username
 FROM quotation_items i
