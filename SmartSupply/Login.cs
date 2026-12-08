@@ -1,12 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SmartSupply
@@ -50,7 +44,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Unable to connect to the database.\n" + ex.Message, "Login", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "connect to the database", "Login");
                 return;
             }
 

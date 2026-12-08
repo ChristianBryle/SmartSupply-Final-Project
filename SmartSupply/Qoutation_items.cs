@@ -1,18 +1,13 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SmartSupply
 {
     public partial class Qoutation_items : Form
     {
+        private readonly SalesFacade sales = new SalesFacade();
         private int quotationId;
         private string quotationTitle;
 
@@ -40,13 +35,7 @@ namespace SmartSupply
             {
                 label1.Text = quotationTitle;
 
-                DataTable items = DBconnection.Query(
-                    "SELECT p.product_name AS [Product], i.quantity AS [Qty], i.unit_price AS [Price], (i.quantity * i.unit_price) AS [Total] " +
-                    "FROM quotation_items i JOIN products p ON p.product_id = i.product_id " +
-                    "WHERE i.quotation_id = @id ORDER BY p.product_name",
-                    new SqlParameter("@id", quotationId));
-
-                dataGridView1.DataSource = items;
+                dataGridView1.DataSource = sales.GetQuotationItems(quotationId);
                 dataGridView1.ReadOnly = true;
                 dataGridView1.AllowUserToAddRows = false;
                 dataGridView1.AllowUserToDeleteRows = false;
@@ -57,7 +46,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "Quotation Items", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "load the quotation items", "Quotation Items");
             }
         }
 
@@ -70,37 +59,19 @@ namespace SmartSupply
         {
             try
             {
-                DataTable quotationData = DBconnection.Query(
-                    "SELECT q.quotation_number, q.quotation_date, u.username " +
-                    "FROM quotations q LEFT JOIN admins u ON u.user_id = q.created_by " +
-                    "WHERE q.quotation_id = @id",
-                    new SqlParameter("@id", quotationId));
-
-                if (quotationData.Rows.Count == 0)
+                string pdfPath = sales.ExportQuotation(quotationId);
+                if (pdfPath == null)
                 {
                     MessageBox.Show("Quotation not found.", "Download Quotation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                DataRow row = quotationData.Rows[0];
-                string quotationNumber = row["quotation_number"].ToString();
-                DateTime quotationDate = Convert.ToDateTime(row["quotation_date"]);
-                string createdBy = row["username"] != DBNull.Value ? row["username"].ToString() : "Unknown";
-
-                // Generate PDF
-                string pdfPath = QuotationPdf.Save(quotationId, quotationNumber, quotationDate, createdBy);
-
                 MessageBox.Show($"Quotation saved successfully.\nFile: {pdfPath}", "Download Quotation", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to download quotation.\n" + ex.Message, "Download Quotation", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "download the quotation", "Download Quotation");
             }
-        }
-
-        private void label1_Click(object sender, EventArgs e)
-        {
-
         }
     }
 }

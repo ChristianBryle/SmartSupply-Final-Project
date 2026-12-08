@@ -50,7 +50,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Failed to load category.\n" + ex.Message, "Edit Category", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "load the category", "Edit Category");
             }
         }
 
@@ -61,13 +61,6 @@ namespace SmartSupply
             if (name.Length == 0)
             {
                 MessageBox.Show("Please enter a category name.", "Edit Category", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                textBox1.Focus();
-                return;
-            }
-
-            if (EmojiValidator.ContainsEmoji(name))
-            {
-                MessageBox.Show("Category name cannot contain emojis or special characters.", "Edit Category", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 textBox1.Focus();
                 return;
             }
@@ -98,12 +91,13 @@ namespace SmartSupply
                     new SqlParameter("@name", name),
                     new SqlParameter("@id", categoryId));
 
+                InventoryEvents.Publish(InventoryChange.Categories);
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Failed to update category.\n" + ex.Message, "Edit Category", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "update the category", "Edit Category");
             }
         }
     }

@@ -56,7 +56,7 @@
     <Compile Include="AddProduct.Designer.cs">
       <DependentUpon>AddProduct.cs</DependentUpon>
     </Compile>
-    <Compile Include="DBconnection.cs" />
+    <Compile Include="Classes\DBconnection.cs" />
     <Compile Include="EditCategory.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -69,7 +69,8 @@
     <Compile Include="EditProduct.Designer.cs">
       <DependentUpon>EditProduct.cs</DependentUpon>
     </Compile>
-    <Compile Include="EmojiValidator.cs" />
+    <Compile Include="Classes\EmojiValidator.cs" />
+    <Compile Include="Classes\ErrorMessages.cs" />
     <Compile Include="frmMain.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -82,36 +83,36 @@
     <Compile Include="Login.Designer.cs">
       <DependentUpon>Login.cs</DependentUpon>
     </Compile>
-    <Compile Include="MarkUp.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="MarkUp.Designer.cs">
-      <DependentUpon>MarkUp.cs</DependentUpon>
-    </Compile>
-    <Compile Include="ProductFields.cs" />
+    <Compile Include="Classes\Builder\DocumentDirector.cs" />
+    <Compile Include="Classes\Builder\DocumentFolders.cs" />
+    <Compile Include="Classes\Builder\IDocumentBuilder.cs" />
+    <Compile Include="Classes\Builder\QuotationBuilder.cs" />
+    <Compile Include="Classes\Builder\ReceiptBuilder.cs" />
+    <Compile Include="Classes\Facade\CartChangedException.cs" />
+    <Compile Include="Classes\Facade\SalesFacade.cs" />
+    <Compile Include="Classes\Observer\Cart.cs" />
+    <Compile Include="Classes\Observer\InventoryEvents.cs" />
+    <Compile Include="Classes\Strategy\IPricingStrategy.cs" />
+    <Compile Include="Classes\Strategy\MarginStrategy.cs" />
+    <Compile Include="Classes\Strategy\MarkupStrategy.cs" />
+    <Compile Include="Classes\Strategy\PriceCalculator.cs" />
+    <Compile Include="Classes\Money.cs" />
+    <Compile Include="Classes\ProductFields.cs" />
     <Compile Include="Qoutation_items.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Qoutation_items.Designer.cs">
       <DependentUpon>Qoutation_items.cs</DependentUpon>
     </Compile>
-    <Compile Include="QuotationPdf.cs" />
-    <Compile Include="ReceiptPdf.cs" />
     <Compile Include="RecieptOptions.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="RecieptOptions.Designer.cs">
       <DependentUpon>RecieptOptions.cs</DependentUpon>
     </Compile>
-    <Compile Include="StockMovement.cs" />
-    <Compile Include="Program.cs" />
+    <Compile Include="Classes\StockMovement.cs" />
+    <Compile Include="Classes\Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Margin.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Margin.Designer.cs">
-      <DependentUpon>Margin.cs</DependentUpon>
-    </Compile>
     <Compile Include="Stockin.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -139,9 +140,6 @@
     <EmbeddedResource Include="Login.resx">
       <DependentUpon>Login.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="MarkUp.resx">
-      <DependentUpon>MarkUp.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
@@ -151,9 +149,6 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <EmbeddedResource Include="Margin.resx">
-      <DependentUpon>Margin.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="Qoutation_items.resx">
       <DependentUpon>Qoutation_items.cs</DependentUpon>
     </EmbeddedResource>

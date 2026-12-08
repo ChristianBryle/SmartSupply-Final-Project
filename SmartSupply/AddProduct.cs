@@ -1,12 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SmartSupply
@@ -16,10 +10,10 @@ namespace SmartSupply
         public AddProduct()
         {
             InitializeComponent();
-            ProductFields.Setup(comboBox1, null, numericUpDown2);
+            ProductFields.Setup(comboBox1, numericUpDown2);
             numericUpDown2.Value = 10;
 
-            // Attach emoji validation to product name field
+            textBox1.MaxLength = 100;
             EmojiValidator.AttachValidation(textBox1, showWarning: true);
 
             btnSaveProduct.Click += btnSaveProduct_Click;
@@ -39,12 +33,13 @@ namespace SmartSupply
                     new SqlParameter("@category", comboBox1.SelectedValue),
                     new SqlParameter("@reorder", (int)numericUpDown2.Value));
 
+                InventoryEvents.Publish(InventoryChange.Products);
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Failed to save product.\n" + ex.Message, "Add Product", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "save the product", "Add Product");
             }
         }
     }

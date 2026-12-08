@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 
@@ -54,14 +53,6 @@ namespace SmartSupply
             return IsEmojiCodePoint(c);
         }
 
-        public static bool ContainsEmoji(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return false;
-
-            return HasEmoji(text);
-        }
-
         public static string RemoveEmoji(string text)
         {
             if (string.IsNullOrEmpty(text))
@@ -82,31 +73,21 @@ namespace SmartSupply
             return result.ToString();
         }
 
-        public static void AttachValidation(TextBox textBox, bool showWarning = true)
+        public static void AttachValidation(Control input, bool showWarning = true)
         {
-            if (textBox == null)
+            if (input == null)
                 return;
 
-            textBox.KeyPress -= TextBox_KeyPress;
-            textBox.TextChanged -= TextBox_TextChanged;
+            input.KeyPress -= Input_KeyPress;
+            input.TextChanged -= Input_TextChanged;
 
-            textBox.Tag = showWarning;
+            input.Tag = showWarning;
 
-            textBox.KeyPress += TextBox_KeyPress;
-            textBox.TextChanged += TextBox_TextChanged;
+            input.KeyPress += Input_KeyPress;
+            input.TextChanged += Input_TextChanged;
         }
 
-        public static void DetachValidation(TextBox textBox)
-        {
-            if (textBox == null)
-                return;
-
-            textBox.KeyPress -= TextBox_KeyPress;
-            textBox.TextChanged -= TextBox_TextChanged;
-            textBox.Tag = null;
-        }
-
-        private static void TextBox_KeyPress(object sender, KeyPressEventArgs e)
+        private static void Input_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (IsEmoji(e.KeyChar))
             {
@@ -114,27 +95,28 @@ namespace SmartSupply
             }
         }
 
-        private static void TextBox_TextChanged(object sender, EventArgs e)
+        private static void Input_TextChanged(object sender, EventArgs e)
         {
-            TextBox textBox = sender as TextBox;
-            if (textBox == null)
+            Control input = sender as Control;
+            if (input == null)
                 return;
 
-            string originalText = textBox.Text;
+            string originalText = input.Text;
             string cleanedText = RemoveEmoji(originalText);
 
             if (originalText != cleanedText)
             {
-                int cursorPosition = textBox.SelectionStart;
+                TextBox textBox = input as TextBox;
+                int cursorPosition = textBox != null ? textBox.SelectionStart : cleanedText.Length;
 
-                textBox.TextChanged -= TextBox_TextChanged;
-                textBox.Text = cleanedText;
-                textBox.TextChanged += TextBox_TextChanged;
+                input.TextChanged -= Input_TextChanged;
+                input.Text = cleanedText;
+                input.TextChanged += Input_TextChanged;
 
-                int newPosition = Math.Min(cursorPosition, cleanedText.Length);
-                textBox.SelectionStart = newPosition;
+                if (textBox != null)
+                    textBox.SelectionStart = Math.Min(cursorPosition, cleanedText.Length);
 
-                bool showWarning = textBox.Tag is bool && (bool)textBox.Tag;
+                bool showWarning = input.Tag is bool && (bool)input.Tag;
                 if (showWarning)
                 {
                     MessageBox.Show(

@@ -1,15 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
-using System.Data.Common;
 using System.Data.SqlClient;
-using System.Drawing;
-using System.Drawing.Printing;
 using System.Globalization;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SmartSupply
@@ -19,25 +13,30 @@ namespace SmartSupply
         private readonly int currentUserId;
         private DataTable _markupProducts;
         private DataTable _marginProducts;
-        private bool _loadingProducts = false;
+        private bool _loadingProducts;
         private bool _updatingCalculatorFields;
-        private bool _markupPriceWasLastEdited;
-        private bool _marginPriceWasLastEdited;
-        private bool _markupCalculationValid;
-        private decimal? _markupOriginalCalculatedPrice;
-        private decimal? _marginOriginalCalculatedPrice;
-        private decimal? _markupLastValidPrice;
-        private decimal? _marginLastValidPrice;
 
-        private int? viewingQuotationId;
+        private readonly PriceCalculator _markupCalc = new PriceCalculator(new MarkupStrategy());
+        private readonly PriceCalculator _marginCalc = new PriceCalculator(new MarginStrategy());
 
-        //hello
+        private readonly Cart cart = new Cart();
+
+        private readonly SalesFacade sales = new SalesFacade();
+
         public frmMain(int userId)
         {
             InitializeComponent();
             currentUserId = userId;
+            textBox1.MaxLength = 100;
 
-            InitializePriceCalculator();
+            try
+            {
+                InitializePriceCalculator();
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, "Price Calculator");
+            }
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -53,10 +52,10 @@ namespace SmartSupply
             }
 
             button2.Click += btnDeleteCategory_Click;
-            button3.Click += btnEditCategory_Click;   // "Edit Selected" in Categories
+            button3.Click += btnEditCategory_Click;
             button7.Click += btnDeleteProduct_Click;
             button9.Click += btnSearchProduct_Click;
-            textBox2.KeyDown += (s, args) => { if (args.KeyCode == Keys.Enter) LoadProducts(); };
+            textBox2.KeyDown += (s, args) => { if (args.KeyCode == Keys.Enter) SearchProducts(); };
             button14.Click += btnAddToCart_Click;
             button11.Click += btnClearCart_Click;
             button12.Click += btnRemoveFromCart_Click;
@@ -66,18 +65,45 @@ namespace SmartSupply
             btnSavedQuotation.Click += btnSavedQuotation_Click;
             textBox3.TextChanged += (s, args) => UpdateChange();
 
-            // Attach emoji validation to text inputs
-            EmojiValidator.AttachValidation(textBox1, showWarning: true);  // Category name
-            EmojiValidator.AttachValidation(textBox2, showWarning: true);  // Product search
+            EmojiValidator.AttachValidation(textBox1, showWarning: true);
+            EmojiValidator.AttachValidation(textBox2, showWarning: true);
+            EmojiValidator.AttachValidation(numericUpDown1, showWarning: true);
+            EmojiValidator.AttachValidation(textBox3, showWarning: true);
 
             InitCart();
             InitMovementTypeFilter();
             RefreshAll();
+
+            InventoryEvents.Changed += OnInventoryChanged;
+            FormClosed += (s, args) => InventoryEvents.Changed -= OnInventoryChanged;
         }
 
-        // ---------------- Inventory Movements: Movement Types filter ----------------
-        // comboBox1 lists "All Types", every row of movement_types, and "Quotation".
-        // The grid reads the transaction_log view (stock movements + saved quotations).
+        private void OnInventoryChanged(object sender, InventoryChangedEventArgs e)
+        {
+            try
+            {
+                switch (e.Change)
+                {
+                    case InventoryChange.Products:
+                    case InventoryChange.Categories:
+                        RefreshAll();
+                        RefreshPriceProducts();
+                        break;
+                    case InventoryChange.Stock:
+                    case InventoryChange.Sale:
+                        RefreshAll();
+                        break;
+                    case InventoryChange.Quotations:
+                        LoadQuotations();
+                        LoadMovements();
+                        break;
+                }
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex);
+            }
+        }
 
         private bool _loadingMovementTypes;
 
@@ -96,8 +122,7 @@ namespace SmartSupply
                 }
                 catch (SqlException ex)
                 {
-                    MessageBox.Show("Could not load movement types.\n" + ex.Message, "Inventory Movements",
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    ErrorMessages.Show(ex, "load the movement types", "Inventory Movements");
                 }
                 comboBox1.Items.Add("Quotation");
                 comboBox1.SelectedIndex = 0;
@@ -110,6 +135,11 @@ namespace SmartSupply
             comboBox1.SelectedIndexChanged += MovementType_Changed;
         }
 
+        private static void ShowDatabaseError(Exception ex, string title = "SmartSupply")
+        {
+            ErrorMessages.Show(ex, "complete this action", title);
+        }
+
         private void MovementType_Changed(object sender, EventArgs e)
         {
             if (_loadingMovementTypes)
@@ -120,15 +150,12 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
         private void InitializePriceCalculator()
         {
-            ConfigureSearchCombo(cboProductMarkUp);
-            ConfigureSearchCombo(cboProductMargin);
-
             ConfigureNumeric(nudQuantityMarkUp, 0);
             ConfigureNumeric(nudQuantityMargin, 0);
             ConfigureNumeric(nudTotalCostMarkUp, 2);
@@ -138,42 +165,22 @@ namespace SmartSupply
             ConfigurePriceTextBox(lblSellingPrice);
             ConfigurePriceTextBox(lblSuggestedPrice);
 
-            nudQuantityMarkUp.ReadOnly = false;
-            nudQuantityMarkUp.Increment = 1;
-
-            cboProductMarkUp.SelectedIndexChanged -= cboProductMarkUp_Changed;
-            cboProductMarkUp.SelectedIndexChanged += cboProductMarkUp_Changed;
-            cboProductMarkUp.TextChanged -= cboProductMarkUp_Changed;
-            cboProductMarkUp.TextChanged += cboProductMarkUp_Changed;
-
-            cboProductMargin.SelectedIndexChanged -= cboProductMargin_Changed;
-            cboProductMargin.SelectedIndexChanged += cboProductMargin_Changed;
-            cboProductMargin.TextChanged -= cboProductMargin_Changed;
-            cboProductMargin.TextChanged += cboProductMargin_Changed;
-
-            nudTotalCostMarkUp.ValueChanged -= MarkupInput_Changed;
+            cboProductMarkUp.SelectedIndexChanged += MarkupInput_Changed;
+            cboProductMarkUp.TextChanged += MarkupInput_Changed;
             nudTotalCostMarkUp.ValueChanged += MarkupInput_Changed;
-            nudQuantityMarkUp.ValueChanged -= MarkupInput_Changed;
             nudQuantityMarkUp.ValueChanged += MarkupInput_Changed;
-            cboMarkUpPercent.TextChanged -= MarkupPercent_Changed;
-            cboMarkUpPercent.TextChanged += MarkupPercent_Changed;
-            lblSellingPrice.TextChanged -= MarkupPrice_Changed;
+            cboMarkUpPercent.TextChanged += MarkupInput_Changed;
             lblSellingPrice.TextChanged += MarkupPrice_Changed;
 
-            nudTotalCostMargin.ValueChanged -= MarginInput_Changed;
+            cboProductMargin.SelectedIndexChanged += MarginInput_Changed;
+            cboProductMargin.TextChanged += MarginInput_Changed;
             nudTotalCostMargin.ValueChanged += MarginInput_Changed;
-            nudQuantityMargin.ValueChanged -= MarginInput_Changed;
             nudQuantityMargin.ValueChanged += MarginInput_Changed;
-            textBox4.TextChanged -= MarginPercent_Changed;
-            textBox4.TextChanged += MarginPercent_Changed;
-            lblSuggestedPrice.TextChanged -= MarginPrice_Changed;
+            textBox4.TextChanged += MarginInput_Changed;
             lblSuggestedPrice.TextChanged += MarginPrice_Changed;
 
-            btnCalculateMarkUp.Click -= btnCalculateMarkUp_Click;
             btnCalculateMarkUp.Click += btnCalculateMarkUp_Click;
-            smartmarginbutton.Click -= btnCalculateMargin_Click;
             smartmarginbutton.Click += btnCalculateMargin_Click;
-            btnApplyMarkUpPrice.Click -= btnApplyMarkUpPrice_Click;
             btnApplyMarkUpPrice.Click += btnApplyMarkUpPrice_Click;
 
             LoadPriceProducts();
@@ -181,60 +188,37 @@ namespace SmartSupply
             ResetMarginResults();
         }
 
-        private void cboProductMarkUp_Changed(object sender, EventArgs e)
-        {
-            if (_loadingProducts) return;
-            ResetMarkupResults();
-        }
-
-        private void cboProductMargin_Changed(object sender, EventArgs e)
-        {
-            if (_loadingProducts) return;
-            ResetMarginResults();
-        }
-
         private void MarkupInput_Changed(object sender, EventArgs e)
         {
             if (_loadingProducts || _updatingCalculatorFields) return;
-            _markupPriceWasLastEdited = false;
             ResetMarkupResults();
         }
 
         private void MarginInput_Changed(object sender, EventArgs e)
         {
             if (_loadingProducts || _updatingCalculatorFields) return;
-            _marginPriceWasLastEdited = false;
-            ResetMarginResults();
-        }
-
-        private void MarkupPercent_Changed(object sender, EventArgs e)
-        {
-            if (_loadingProducts || _updatingCalculatorFields) return;
-            _markupPriceWasLastEdited = false;
-            ResetMarkupResults();
-        }
-
-        private void MarginPercent_Changed(object sender, EventArgs e)
-        {
-            if (_loadingProducts || _updatingCalculatorFields) return;
-            _marginPriceWasLastEdited = false;
             ResetMarginResults();
         }
 
         private void MarkupPrice_Changed(object sender, EventArgs e)
         {
             if (_loadingProducts || _updatingCalculatorFields) return;
-            _markupPriceWasLastEdited = true;
-            lblUnitCostMarkUp.Text = Peso(0m);
-            lblProfitMarkUp.Text = Peso(0m);
+            _markupCalc.PriceWasLastEdited = true;
+            lblUnitCostMarkUp.Text = Money.Peso(0m);
+            lblProfitMarkUp.Text = Money.Peso(0m);
         }
 
         private void MarginPrice_Changed(object sender, EventArgs e)
         {
             if (_loadingProducts || _updatingCalculatorFields) return;
-            _marginPriceWasLastEdited = true;
-            lblUnitCostMargin.Text = Peso(0m);
-            lblProfitMargin.Text = Peso(0m);
+            _marginCalc.PriceWasLastEdited = true;
+            lblUnitCostMargin.Text = Money.Peso(0m);
+            lblProfitMargin.Text = Money.Peso(0m);
+        }
+
+        private static string FormatPercent(decimal percent)
+        {
+            return percent.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
         private void btnCalculateMarkUp_Click(object sender, EventArgs e)
@@ -260,60 +244,45 @@ namespace SmartSupply
                 return;
             }
 
-            decimal markup;
-            decimal unitCost = totalCost / quantity;
+            decimal unitCost = PriceCalculator.UnitCost(totalCost, quantity);
             decimal sellingPrice;
 
-            if (_markupPriceWasLastEdited)
+            if (_markupCalc.PriceWasLastEdited)
             {
                 if (!TryGetPrice(lblSellingPrice, out sellingPrice) || sellingPrice <= 0m)
                 {
                     ShowInputError("Please enter a valid selling price greater than zero.");
                     RestoreMarkupPrice();
-                    _markupCalculationValid = false;
-                    btnApplyMarkUpPrice.Enabled = false;
-                    return;
-                }
-
-                if (_markupOriginalCalculatedPrice.HasValue && sellingPrice < _markupOriginalCalculatedPrice.Value)
-                {
-                    ShowPriceBelowOriginal(_markupOriginalCalculatedPrice.Value);
-                    RestoreMarkupPrice();
-                    _markupCalculationValid = false;
-                    btnApplyMarkUpPrice.Enabled = false;
+                    InvalidateMarkup();
                     return;
                 }
 
                 if (sellingPrice < unitCost && !ConfirmLossSellingPrice(unitCost))
                 {
-                    _markupCalculationValid = false;
-                    btnApplyMarkUpPrice.Enabled = false;
+                    InvalidateMarkup();
                     return;
                 }
 
-                markup = ((sellingPrice - unitCost) / unitCost) * 100m;
-                SetCalculatorText(cboMarkUpPercent, markup.ToString("0.00", CultureInfo.InvariantCulture));
+                decimal markup = _markupCalc.PercentFromPrice(unitCost, sellingPrice);
+                SetCalculatorText(cboMarkUpPercent, FormatPercent(markup));
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(cboMarkUpPercent.Text) || !TryGetPercent(cboMarkUpPercent, out markup))
+                if (string.IsNullOrWhiteSpace(cboMarkUpPercent.Text) || !TryGetPercent(cboMarkUpPercent, out decimal markup))
                 {
                     ShowInputError("Markup percentage must be a whole number from 1 to 99.");
                     return;
                 }
 
-                sellingPrice = Math.Round(unitCost * (1m + markup), 2, MidpointRounding.AwayFromZero);
-                SetCalculatorText(lblSellingPrice, Peso(sellingPrice));
-                _markupOriginalCalculatedPrice = sellingPrice;
+                sellingPrice = _markupCalc.PriceFromPercent(unitCost, markup);
+                SetCalculatorText(lblSellingPrice, Money.Peso(sellingPrice));
             }
 
-            _markupLastValidPrice = sellingPrice;
+            _markupCalc.Accept(sellingPrice);
 
-            decimal profit = Math.Round(sellingPrice - unitCost, 2, MidpointRounding.AwayFromZero);
-            unitCost = Math.Round(unitCost, 2, MidpointRounding.AwayFromZero);
-            lblUnitCostMarkUp.Text = Peso(unitCost);
-            lblProfitMarkUp.Text = Peso(profit);
-            _markupCalculationValid = true;
+            lblUnitCostMarkUp.Text = Money.Peso(Math.Round(unitCost, 2, MidpointRounding.AwayFromZero));
+            lblProfitMarkUp.Text = Money.Peso(PriceCalculator.Profit(sellingPrice, unitCost));
+            _markupCalc.CalculationValid = true;
             btnApplyMarkUpPrice.Enabled = true;
         }
 
@@ -340,11 +309,10 @@ namespace SmartSupply
                 return;
             }
 
-            decimal margin;
-            decimal unitCost = totalCost / quantity;
+            decimal unitCost = PriceCalculator.UnitCost(totalCost, quantity);
             decimal sellingPrice;
 
-            if (_marginPriceWasLastEdited)
+            if (_marginCalc.PriceWasLastEdited)
             {
                 if (!TryGetPrice(lblSuggestedPrice, out sellingPrice) || sellingPrice <= unitCost)
                 {
@@ -353,46 +321,42 @@ namespace SmartSupply
                     return;
                 }
 
-                if (_marginOriginalCalculatedPrice.HasValue && sellingPrice < _marginOriginalCalculatedPrice.Value)
-                {
-                    ShowPriceBelowOriginal(_marginOriginalCalculatedPrice.Value);
-                    RestoreMarginPrice();
-                    return;
-                }
-
-                margin = ((sellingPrice - unitCost) / sellingPrice) * 100m;
+                decimal margin = _marginCalc.PercentFromPrice(unitCost, sellingPrice);
                 if (margin < 1m || margin > 99m)
                 {
                     ShowInputError("The selling price produces a margin percentage outside the allowed range of 1% to 99%.");
                     return;
                 }
 
-                SetCalculatorText(textBox4, margin.ToString("0.00", CultureInfo.InvariantCulture));
+                SetCalculatorText(textBox4, FormatPercent(margin));
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(textBox4.Text) || !TryGetPercent(textBox4, out margin))
+                if (string.IsNullOrWhiteSpace(textBox4.Text) || !TryGetPercent(textBox4, out decimal margin))
                 {
                     ShowInputError("Margin percentage must be a whole number from 1 to 99.");
                     return;
                 }
 
-                sellingPrice = Math.Round(unitCost / (1m - margin), 2, MidpointRounding.AwayFromZero);
-                SetCalculatorText(lblSuggestedPrice, Peso(sellingPrice));
-                _marginOriginalCalculatedPrice = sellingPrice;
+                sellingPrice = _marginCalc.PriceFromPercent(unitCost, margin);
+                SetCalculatorText(lblSuggestedPrice, Money.Peso(sellingPrice));
             }
 
-            _marginLastValidPrice = sellingPrice;
+            _marginCalc.Accept(sellingPrice);
 
-            decimal profit = Math.Round(sellingPrice - unitCost, 2, MidpointRounding.AwayFromZero);
-            unitCost = Math.Round(unitCost, 2, MidpointRounding.AwayFromZero);
-            lblUnitCostMargin.Text = Peso(unitCost);
-            lblProfitMargin.Text = Peso(profit);
+            lblUnitCostMargin.Text = Money.Peso(Math.Round(unitCost, 2, MidpointRounding.AwayFromZero));
+            lblProfitMargin.Text = Money.Peso(PriceCalculator.Profit(sellingPrice, unitCost));
+        }
+
+        private void InvalidateMarkup()
+        {
+            _markupCalc.CalculationValid = false;
+            btnApplyMarkUpPrice.Enabled = false;
         }
 
         private void btnApplyMarkUpPrice_Click(object sender, EventArgs e)
         {
-            if (!_markupCalculationValid)
+            if (!_markupCalc.CalculationValid)
             {
                 ShowInputError("Please complete a valid Mark Up calculation first.");
                 return;
@@ -413,27 +377,17 @@ namespace SmartSupply
                 return;
             }
 
-            if (_markupOriginalCalculatedPrice.HasValue && sellingPrice < _markupOriginalCalculatedPrice.Value)
-            {
-                ShowPriceBelowOriginal(_markupOriginalCalculatedPrice.Value);
-                RestoreMarkupPrice();
-                _markupCalculationValid = false;
-                btnApplyMarkUpPrice.Enabled = false;
-                return;
-            }
-
-            decimal unitCost = totalCost / quantity;
+            decimal unitCost = PriceCalculator.UnitCost(totalCost, quantity);
             if (sellingPrice <= unitCost)
             {
                 ShowInvalidSellingPrice(unitCost);
-                btnApplyMarkUpPrice.Enabled = false;
-                _markupCalculationValid = false;
+                InvalidateMarkup();
                 return;
             }
 
             string productName = Convert.ToString(row["product_name"]);
             if (MessageBox.Show(
-                    "Set the selling price of " + productName + " to " + Peso(sellingPrice) + "?",
+                    "Set the selling price of " + productName + " to " + Money.Peso(sellingPrice) + "?",
                     "Price Calculator", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
@@ -441,12 +395,12 @@ namespace SmartSupply
             if (!SaveMarkUpSellingPrice(productId, sellingPrice))
                 return;
 
-            RefreshProducts();
+            InventoryEvents.Publish(InventoryChange.Products);
             MessageBox.Show("Product selling price has been successfully updated!", "Price Calculator",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        public void RefreshProducts()
+        private void RefreshPriceProducts()
         {
             DataRow markupRow = FindProductRow(_markupProducts, cboProductMarkUp.Text);
             DataRow marginRow = FindProductRow(_marginProducts, cboProductMargin.Text);
@@ -454,7 +408,6 @@ namespace SmartSupply
             object marginId = marginRow != null ? marginRow["product_id"] : null;
 
             LoadPriceProducts();
-            LoadProducts();
 
             _loadingProducts = true;
             try
@@ -474,7 +427,6 @@ namespace SmartSupply
             }
         }
 
-        // Separate tables for each dropdown
         private void LoadPriceProducts()
         {
             _loadingProducts = true;
@@ -555,7 +507,7 @@ namespace SmartSupply
         {
             TextBox textBox = sender as TextBox;
             if (TryGetPrice(textBox, out decimal price))
-                textBox.Text = Peso(price);
+                textBox.Text = Money.Peso(price);
         }
 
         private void SetCalculatorText(TextBox textBox, string value)
@@ -635,7 +587,7 @@ namespace SmartSupply
                 numericValue < 1m || numericValue > 99m)
                 return false;
 
-            percent = numericValue / 100m;
+            percent = numericValue;
             return true;
         }
 
@@ -657,61 +609,48 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Failed to update the product price.\n" + ex.Message,
-                    "Price Calculator", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "update the product price", "Price Calculator");
                 return false;
             }
         }
 
         private void ResetMarkupResults()
         {
-            _markupPriceWasLastEdited = false;
-            _markupCalculationValid = false;
-            _markupOriginalCalculatedPrice = null;
-            _markupLastValidPrice = null;
+            _markupCalc.Reset();
             btnApplyMarkUpPrice.Enabled = false;
-            SetCalculatorText(lblSellingPrice, Peso(0m));
-            lblUnitCostMarkUp.Text = Peso(0m);
-            lblProfitMarkUp.Text = Peso(0m);
+            SetCalculatorText(lblSellingPrice, Money.Peso(0m));
+            lblUnitCostMarkUp.Text = Money.Peso(0m);
+            lblProfitMarkUp.Text = Money.Peso(0m);
             lblMarkUpUsed.Text = string.Empty;
         }
 
         private void ResetMarginResults()
         {
-            _marginPriceWasLastEdited = false;
-            _marginOriginalCalculatedPrice = null;
-            _marginLastValidPrice = null;
-            SetCalculatorText(lblSuggestedPrice, Peso(0m));
-            lblUnitCostMargin.Text = Peso(0m);
-            lblProfitMargin.Text = Peso(0m);
+            _marginCalc.Reset();
+            SetCalculatorText(lblSuggestedPrice, Money.Peso(0m));
+            lblUnitCostMargin.Text = Money.Peso(0m);
+            lblProfitMargin.Text = Money.Peso(0m);
             lblMarginUsed.Text = string.Empty;
         }
 
         private void RestoreMarkupPrice()
         {
-            decimal? price = _markupLastValidPrice ?? _markupOriginalCalculatedPrice;
+            decimal? price = _markupCalc.PriceToRestore;
             if (price.HasValue)
-                SetCalculatorText(lblSellingPrice, Peso(price.Value));
+                SetCalculatorText(lblSellingPrice, Money.Peso(price.Value));
         }
 
         private void RestoreMarginPrice()
         {
-            decimal? price = _marginLastValidPrice ?? _marginOriginalCalculatedPrice;
+            decimal? price = _marginCalc.PriceToRestore;
             if (price.HasValue)
-                SetCalculatorText(lblSuggestedPrice, Peso(price.Value));
-        }
-
-        private static void ShowPriceBelowOriginal(decimal originalPrice)
-        {
-            MessageBox.Show(
-                "The selling price cannot be lower than the original calculated price of " + Peso(originalPrice) + ". Please enter an amount equal to or higher than " + Peso(originalPrice) + " to avoid losing money.",
-                "Invalid Selling Price", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetCalculatorText(lblSuggestedPrice, Money.Peso(price.Value));
         }
 
         private void ShowInvalidSellingPrice(decimal unitCost)
         {
             MessageBox.Show(
-                "Invalid Selling Price! The selling price cannot be lower than the unit cost because this would result in a loss. Please enter a price higher than " + Peso(unitCost) + ".",
+                "Invalid Selling Price! The selling price cannot be lower than the unit cost because this would result in a loss. Please enter a price higher than " + Money.Peso(unitCost) + ".",
                 "Price Calculator", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -722,25 +661,16 @@ namespace SmartSupply
                 "Price Calculator", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
         }
 
-        private static string Peso(decimal value)
-        {
-            return "₱ " + value.ToString("N2", CultureInfo.InvariantCulture);
-        }
-
         private static void ShowInputError(string message)
         {
             MessageBox.Show(message, "Price Calculator", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        private readonly DataTable cart = new DataTable();
-
         private void InitCart()
         {
-            cart.Columns.Add("ID", typeof(int));
-            cart.Columns.Add("Product", typeof(string));
-            cart.Columns.Add("Qty", typeof(int));
-            cart.Columns.Add("Price", typeof(decimal));
-            dataGridView4.DataSource = cart;
+            dataGridView4.DataSource = cart.Table;
+
+            cart.Changed += OnCartChanged;
             dataGridView4.Columns["ID"].Visible = false;
             dataGridView4.Columns["Price"].DefaultCellStyle.Format = "N2";
 
@@ -761,7 +691,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
@@ -801,7 +731,6 @@ namespace SmartSupply
 
         private void LoadMovements()
         {
-            // "All Types" (index 0) means no filter.
             string type = comboBox1.SelectedIndex > 0 ? comboBox1.SelectedItem as string : null;
 
             dataGridView1.DataSource = DBconnection.Query(
@@ -831,9 +760,6 @@ namespace SmartSupply
 
         private void LoadQuotations()
         {
-            viewingQuotationId = null;
-            button1.Text = "View";
-
             dataGridView7.DataSource = DBconnection.Query(
                 "SELECT q.quotation_id AS [ID], q.quotation_number AS [Quotation No.], " +
                 "q.quotation_date AS [Date], u.username AS [Created By], " +
@@ -848,7 +774,19 @@ namespace SmartSupply
 
         private void btnSearchProduct_Click(object sender, EventArgs e)
         {
-            LoadProducts();
+            SearchProducts();
+        }
+
+        private void SearchProducts()
+        {
+            try
+            {
+                LoadProducts();
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, "Products");
+            }
         }
 
         private void btnAddToCart_Click(object sender, EventArgs e)
@@ -866,8 +804,7 @@ namespace SmartSupply
             decimal price = Convert.ToDecimal(row.Cells["Price"].Value);
             int qty = (int)numericUpDown1.Value;
 
-            DataRow existing = cart.AsEnumerable().FirstOrDefault(r => r.Field<int>("ID") == id.Value);
-            int inCart = existing == null ? 0 : existing.Field<int>("Qty");
+            int inCart = cart.QuantityOf(id.Value);
 
             if (inCart + qty > stock)
             {
@@ -875,35 +812,21 @@ namespace SmartSupply
                 return;
             }
 
-            if (existing == null)
-            {
-                cart.Rows.Add(id.Value, name, qty, price);
-            }
-            else
-            {
-                existing["Qty"] = inCart + qty;
-            }
-
+            cart.Add(id.Value, name, qty, price);
             numericUpDown1.Value = 1;
-            UpdateCartTotal();
-        }
-        private void UpdateCartTotal()
-        {
-            decimal total = cart.AsEnumerable().Sum(r => r.Field<decimal>("Price") * r.Field<int>("Qty"));
-            label37.Text = "\u20B1 " + total.ToString("N2");
-            UpdateChange();
         }
 
-        private decimal CartTotal()
+        private void OnCartChanged(object sender, EventArgs e)
         {
-            return cart.AsEnumerable().Sum(r => r.Field<decimal>("Price") * r.Field<int>("Qty"));
+            label37.Text = Money.Peso(cart.Total);
+            UpdateChange();
         }
 
         private void UpdateChange()
         {
             decimal cash;
-            decimal change = decimal.TryParse(textBox3.Text.Trim(), out cash) ? cash - CartTotal() : 0m;
-            label35.Text = "\u20B1 " + Math.Max(0m, change).ToString("N2");
+            decimal change = decimal.TryParse(textBox3.Text.Trim(), out cash) ? cash - cart.Total : 0m;
+            label35.Text = Money.Peso(Math.Max(0m, change));
         }
 
         private void btnRemoveFromCart_Click(object sender, EventArgs e)
@@ -915,21 +838,17 @@ namespace SmartSupply
                 return;
             }
 
-            DataRow row = cart.AsEnumerable().FirstOrDefault(r => r.Field<int>("ID") == id.Value);
-            if (row != null)
-                cart.Rows.Remove(row);
-            UpdateCartTotal();
+            cart.Remove(id.Value);
         }
 
         private void btnClearCart_Click(object sender, EventArgs e)
         {
-            if (cart.Rows.Count == 0)
+            if (cart.IsEmpty)
                 return;
             if (MessageBox.Show("Clear all items from the cart?", "POS Terminal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            cart.Rows.Clear();
-            UpdateCartTotal();
+            cart.Clear();
         }
 
         private void btnDeleteProduct_Click(object sender, EventArgs e)
@@ -943,11 +862,18 @@ namespace SmartSupply
             if (MessageBox.Show("Remove the selected product?\nIt will be hidden from the catalog and POS, but its sales, quotations and movement history are kept.", "Products", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            // Soft delete (is_active = 0): past sales, quotations and movements still point to this product.
-            DBconnection.Execute(
-                "UPDATE products SET is_active = 0 WHERE product_id = @id",
-                new SqlParameter("@id", id.Value));
-            RefreshAll();
+            try
+            {
+                DBconnection.Execute(
+                    "UPDATE products SET is_active = 0 WHERE product_id = @id",
+                    new SqlParameter("@id", id.Value));
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, "Products");
+                return;
+            }
+            InventoryEvents.Publish(InventoryChange.Products);
         }
 
         private void button3_Click(object sender, EventArgs e)
@@ -959,23 +885,24 @@ namespace SmartSupply
                 return;
             }
 
-            if (EmojiValidator.ContainsEmoji(name))
+            try
             {
-                MessageBox.Show("Category name cannot contain emojis or special characters.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                textBox1.Focus();
+                object exists = DBconnection.Scalar("SELECT COUNT(*) FROM categories WHERE category_name = @name", new SqlParameter("@name", name));
+                if (Convert.ToInt32(exists) > 0)
+                {
+                    MessageBox.Show("Category already exists.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                DBconnection.Execute("INSERT INTO categories (category_name) VALUES (@name)", new SqlParameter("@name", name));
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, "Categories");
                 return;
             }
-
-            object exists = DBconnection.Scalar("SELECT COUNT(*) FROM categories WHERE category_name = @name", new SqlParameter("@name", name));
-            if (Convert.ToInt32(exists) > 0)
-            {
-                MessageBox.Show("Category already exists.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            DBconnection.Execute("INSERT INTO categories (category_name) VALUES (@name)", new SqlParameter("@name", name));
             textBox1.Clear();
-            RefreshAll();
+            InventoryEvents.Publish(InventoryChange.Categories);
         }
 
         private void btnEditCategory_Click(object sender, EventArgs e)
@@ -991,7 +918,6 @@ namespace SmartSupply
             {
                 if (editCategory.ShowDialog(this) == DialogResult.OK)
                 {
-                    RefreshAll();   // updates the Categories, Products and Dashboard grids
                     MessageBox.Show("Category updated successfully.", "Categories", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
@@ -1008,10 +934,18 @@ namespace SmartSupply
             if (MessageBox.Show("Delete the selected category? Products in it will become uncategorized.", "Categories", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            DBconnection.Execute(
-                "UPDATE products SET category_id = NULL WHERE category_id = @id; DELETE FROM categories WHERE category_id = @id;",
-                new SqlParameter("@id", id.Value));
-            RefreshAll();
+            try
+            {
+                DBconnection.Execute(
+                    "UPDATE products SET category_id = NULL WHERE category_id = @id; DELETE FROM categories WHERE category_id = @id;",
+                    new SqlParameter("@id", id.Value));
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, "Categories");
+                return;
+            }
+            InventoryEvents.Publish(InventoryChange.Categories);
         }
 
         private void btnDashboard_Click(object sender, EventArgs e)
@@ -1024,7 +958,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
@@ -1065,25 +999,12 @@ namespace SmartSupply
 
         private void button10_Click(object sender, EventArgs e)
         {
-            AddProduct addProduct = new AddProduct();
-            if (addProduct.ShowDialog(this) == DialogResult.OK)
-            {
-                RefreshAll();
-                RefreshProducts();
-            }
+            OpenDialog(() => new AddProduct(), "Add Product");
         }
 
         private void button1_Click(object sender, EventArgs e)
         {
-            Stockin stockin = new Stockin(currentUserId);
-            if (stockin.ShowDialog(this) == DialogResult.OK)
-                RefreshAll();
-        }
-
-        private void button5_Click(object sender, EventArgs e)
-        {
-            SmartMargin smartMargin = new SmartMargin();
-            smartMargin.Show();
+            OpenDialog(() => new Stockin(currentUserId), "Stock In");
         }
 
         private void button8_Click(object sender, EventArgs e)
@@ -1094,23 +1015,25 @@ namespace SmartSupply
                 MessageBox.Show("Please select a product.", "Products", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            EditProduct editProduct = new EditProduct(id.Value);
-            if (editProduct.ShowDialog(this) == DialogResult.OK)
-                RefreshAll();
-
+            OpenDialog(() => new EditProduct(id.Value), "Edit Product");
         }
 
         private void btnStockOut_Click(object sender, EventArgs e)
         {
-            StockOut stockOut = new StockOut(currentUserId);
-            if (stockOut.ShowDialog(this) == DialogResult.OK)
-                RefreshAll();
+            OpenDialog(() => new StockOut(currentUserId), "Stock Out");
         }
 
-        private void btnMarkUp_Click(object sender, EventArgs e)
+        private void OpenDialog(Func<Form> create, string title)
         {
-            MarkUp markUp = new MarkUp();
-            markUp.Show();
+            try
+            {
+                using (Form dialog = create())
+                    dialog.ShowDialog(this);
+            }
+            catch (SqlException ex)
+            {
+                ShowDatabaseError(ex, title);
+            }
         }
 
         private void btnQuatation_Click(object sender, EventArgs e)
@@ -1123,7 +1046,7 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
@@ -1147,13 +1070,13 @@ namespace SmartSupply
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
         private void btnDeleteQuotation_Click(object sender, EventArgs e)
         {
-            int? id = viewingQuotationId ?? SelectedId(dataGridView7, "ID");
+            int? id = SelectedId(dataGridView7, "ID");
             if (id == null)
             {
                 MessageBox.Show("Please select a quotation.", "Quotation", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1164,172 +1087,96 @@ namespace SmartSupply
 
             try
             {
-                DBconnection.Execute(
-                    "DELETE FROM quotation_items WHERE quotation_id = @id; DELETE FROM quotations WHERE quotation_id = @id;",
-                    new SqlParameter("@id", id.Value));
-                LoadQuotations();
+                sales.DeleteQuotation(id.Value);
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex);
             }
         }
 
         private void btnCompleteSale_Click(object sender, EventArgs e)
         {
-            if (cart.Rows.Count == 0)
+            if (cart.IsEmpty)
             {
                 MessageBox.Show("The cart is empty.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            decimal total = CartTotal();
+            decimal total = cart.Total;
             decimal cash;
             if (!decimal.TryParse(textBox3.Text.Trim(), out cash) || cash < total)
             {
-                MessageBox.Show($"Cash received must be at least \u20B1 {total:N2}.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Cash received must be at least " + Money.Peso(total) + ".", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 textBox3.Focus();
                 return;
             }
-            decimal change = cash - total;
 
-            string saleNumber;
-            DateTime saleDate;
-            int saleId;
+            SaleResult sale;
             try
             {
-                using (SqlConnection conn = DBconnection.Open())
-                using (SqlTransaction tx = conn.BeginTransaction())
-                {
-                    using (SqlCommand cmd = new SqlCommand(
-                        "INSERT INTO sales (total_amount, cash_received, created_by) VALUES (@total, @cash, @user); " +
-                        "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@total", total);
-                        cmd.Parameters.AddWithValue("@cash", cash);
-                        cmd.Parameters.AddWithValue("@user", currentUserId);
-                        saleId = (int)cmd.ExecuteScalar();
-                    }
-
-                    using (SqlCommand cmd = new SqlCommand("SELECT sale_number, sale_date FROM sales WHERE sale_id = @id", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@id", saleId);
-                        using (SqlDataReader reader = cmd.ExecuteReader())
-                        {
-                            reader.Read();
-                            saleNumber = reader.GetString(0);
-                            saleDate = reader.GetDateTime(1);
-                        }
-                    }
-
-                    foreach (DataRow r in cart.Rows)
-                    {
-                        int productId = r.Field<int>("ID");
-                        int qty = r.Field<int>("Qty");
-
-                        using (SqlCommand cmd = new SqlCommand(
-                            "UPDATE products SET quantity = quantity - @qty WHERE product_id = @pid AND quantity >= @qty", conn, tx))
-                        {
-                            cmd.Parameters.AddWithValue("@qty", qty);
-                            cmd.Parameters.AddWithValue("@pid", productId);
-                            if (cmd.ExecuteNonQuery() == 0)
-                            {
-                                tx.Rollback();
-                                MessageBox.Show($"Not enough stock for {r.Field<string>("Product")}. Sale cancelled.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                                RefreshAll();
-                                return;
-                            }
-                        }
-
-                        using (SqlCommand cmd = new SqlCommand(
-                            "INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES (@sid, @pid, @qty, @price); " +
-                            "INSERT INTO inventory_movements (product_id, type_id, quantity, sale_id, created_by) " +
-                            "SELECT @pid, type_id, @qty, @sid, @user FROM movement_types WHERE type_name = 'Sale';", conn, tx))
-                        {
-                            cmd.Parameters.AddWithValue("@sid", saleId);
-                            cmd.Parameters.AddWithValue("@pid", productId);
-                            cmd.Parameters.AddWithValue("@qty", qty);
-                            cmd.Parameters.AddWithValue("@price", r.Field<decimal>("Price"));
-                            cmd.Parameters.AddWithValue("@user", currentUserId);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    tx.Commit();
-                }
+                sale = sales.CompleteSale(cart, cash, currentUserId);
             }
-            catch (SqlException ex)
+            catch (CartChangedException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "SmartSupply", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ApplyCartChanges(ex, "Sale cancelled.");
+                return;
+            }
+            catch (InsufficientStockException ex)
+            {
+                MessageBox.Show($"Not enough stock for {ex.ProductName}. Sale cancelled.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                RefreshAll();
+                return;
+            }
+            catch (Exception ex) when (ex is SqlException || ex is InvalidOperationException)
+            {
+                ShowDatabaseError(ex);
                 return;
             }
 
-            string receiptPath = null;
-            try
+            if (sale.ReceiptError != null)
             {
-                receiptPath = ReceiptPdf.Save(saleNumber, saleDate, cart, total, cash, change);
-                DBconnection.Execute("UPDATE sales SET receipt_path = @path WHERE sale_id = @id",
-                    new SqlParameter("@path", receiptPath), new SqlParameter("@id", saleId));
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Sale saved, but the receipt PDF could not be created.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ErrorMessages.Show(sale.ReceiptError, "create the receipt PDF (the sale itself was saved)", "POS Terminal");
             }
 
-            if (receiptPath != null)
+            if (sale.ReceiptPath != null)
             {
-                using (RecieptOptions optionsForm = new RecieptOptions(saleNumber, change, receiptPath))
+                using (RecieptOptions optionsForm = new RecieptOptions(sale.SaleNumber, sale.Change))
                 {
                     if (optionsForm.ShowDialog(this) == DialogResult.OK)
                     {
-                        string action = optionsForm.ReceiptAction;
-
-                        if (action == "DownloadAndPrint" || action == "PrintOnly")
+                        if (optionsForm.ReceiptAction == ReceiptAction.PrintOnly)
                         {
-                            PrintReceipt(receiptPath);
-                        }
-
-                        if (action == "DownloadAndPrint" || action == "DownloadOnly")
-                        {
-                            MessageBox.Show($"Receipt saved to:\n{receiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        }
-                        else if (action == "PrintOnly")
-                        {
+                            PrintReceipt(sale.ReceiptPath);
                             MessageBox.Show("Receipt sent to printer.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        else
+                        {
+                            MessageBox.Show($"Receipt saved to:\n{sale.ReceiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                     }
                 }
             }
 
-            cart.Rows.Clear();
+            cart.Clear();
             textBox3.Clear();
-            UpdateCartTotal();
-            RefreshAll();
         }
 
         private void PrintReceipt(string receiptPath)
         {
             try
             {
-                using (System.Diagnostics.Process process = new System.Diagnostics.Process())
-                {
-                    process.StartInfo.FileName = receiptPath;
-                    process.StartInfo.Verb = "print";
-                    process.StartInfo.UseShellExecute = true;
-                    process.StartInfo.CreateNoWindow = true;
-                    process.Start();
-                    process.WaitForExit();
-                }
+                sales.PrintReceipt(receiptPath);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to print receipt.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ErrorMessages.Show(ex, "print the receipt", "POS Terminal");
             }
         }
 
         private void btnSavedQuotation_Click(object sender, EventArgs e)
         {
-            if (cart.Rows.Count == 0)
+            if (cart.IsEmpty)
             {
                 MessageBox.Show("The cart is empty.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
@@ -1337,58 +1184,44 @@ namespace SmartSupply
 
             try
             {
-                using (SqlConnection conn = DBconnection.Open())
-                using (SqlTransaction tx = conn.BeginTransaction())
-                {
-                    int quotationId;
-                    string quotationNumber;
+                string quotationNumber = sales.SaveQuotation(cart, currentUserId);
 
-                    using (SqlCommand cmd = new SqlCommand(
-                        "INSERT INTO quotations (created_by) VALUES (@user); " +
-                        "SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@user", currentUserId);
-                        quotationId = (int)cmd.ExecuteScalar();
-                    }
-
-                    using (SqlCommand cmd = new SqlCommand(
-                        "SELECT quotation_number FROM quotations WHERE quotation_id = @id", conn, tx))
-                    {
-                        cmd.Parameters.AddWithValue("@id", quotationId);
-                        quotationNumber = (string)cmd.ExecuteScalar();
-                    }
-
-                    foreach (DataRow r in cart.Rows)
-                    {
-                        int productId = r.Field<int>("ID");
-                        int qty = r.Field<int>("Qty");
-                        decimal price = r.Field<decimal>("Price");
-
-                        using (SqlCommand cmd = new SqlCommand(
-                            "INSERT INTO quotation_items (quotation_id, product_id, quantity, unit_price) " +
-                            "VALUES (@qid, @pid, @qty, @price)", conn, tx))
-                        {
-                            cmd.Parameters.AddWithValue("@qid", quotationId);
-                            cmd.Parameters.AddWithValue("@pid", productId);
-                            cmd.Parameters.AddWithValue("@qty", qty);
-                            cmd.Parameters.AddWithValue("@price", price);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-
-                    tx.Commit();
-
-                    MessageBox.Show($"Quotation {quotationNumber} saved successfully!", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    cart.Rows.Clear();
-                    UpdateCartTotal();
-                    RefreshAll();
-                    LoadQuotations();
-                }
+                MessageBox.Show($"Quotation {quotationNumber} saved successfully!", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                cart.Clear();
+            }
+            catch (CartChangedException ex)
+            {
+                ApplyCartChanges(ex, "The quotation was not saved.");
             }
             catch (SqlException ex)
             {
-                MessageBox.Show("Database error.\n" + ex.Message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowDatabaseError(ex, "POS Terminal");
             }
+        }
+
+        private void ApplyCartChanges(CartChangedException ex, string outcome)
+        {
+            var lines = new List<string>();
+            foreach (CartChange change in ex.Changes)
+            {
+                if (change.IsRemoved)
+                {
+                    cart.Remove(change.ProductId);
+                    lines.Add("- " + change.Product + ": no longer available (removed from the cart)");
+                }
+                else
+                {
+                    cart.UpdatePrice(change.ProductId, change.NewPrice.Value);
+                    lines.Add("- " + change.Product + ": price changed from " + Money.Peso(change.OldPrice) + " to " + Money.Peso(change.NewPrice.Value));
+                }
+            }
+
+            MessageBox.Show(
+                outcome + " Some products changed after they were added to the cart:\n\n" +
+                string.Join("\n", lines) +
+                "\n\nThe cart has been updated. New total: " + Money.Peso(cart.Total) + ". Please check it and try again.",
+                "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            RefreshAll();
         }
     }
 }
