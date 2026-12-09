@@ -26,6 +26,9 @@ namespace SmartSupply
 
             try
             {
+                if (ProductFields.IsDuplicateName(textBox1, "Add Product"))
+                    return;
+
                 DBconnection.Execute(
                     "INSERT INTO products (product_name, category_id, reorder_level) " +
                     "VALUES (@name, @category, @reorder)",

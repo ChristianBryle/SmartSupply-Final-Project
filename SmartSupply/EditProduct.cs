@@ -48,6 +48,9 @@ namespace SmartSupply
 
             try
             {
+                if (ProductFields.IsDuplicateName(textBox1, "Edit Product", productId))
+                    return;
+
                 DBconnection.Execute(
                     "UPDATE products SET product_name = @name, category_id = @category, " +
                     "reorder_level = @reorder WHERE product_id = @id",

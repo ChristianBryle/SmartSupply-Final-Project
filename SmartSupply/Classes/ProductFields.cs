@@ -1,3 +1,5 @@
+using System;
+using System.Data.SqlClient;
 using System.Windows.Forms;
 
 namespace SmartSupply
@@ -27,6 +29,24 @@ namespace SmartSupply
                 return false;
             }
             return true;
+        }
+
+        // Returns true (and warns the user) if another active product already uses this name.
+        // Pass the product's own id when editing so it isn't counted as its own duplicate.
+        public static bool IsDuplicateName(TextBox name, string title, int excludeProductId = 0)
+        {
+            object exists = DBconnection.Scalar(
+                "SELECT COUNT(*) FROM products WHERE product_name = @name AND is_active = 1 AND product_id <> @id",
+                new SqlParameter("@name", name.Text.Trim()),
+                new SqlParameter("@id", excludeProductId));
+
+            if (Convert.ToInt32(exists) > 0)
+            {
+                MessageBox.Show("Product already exists.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                name.Focus();
+                return true;
+            }
+            return false;
         }
     }
 }
