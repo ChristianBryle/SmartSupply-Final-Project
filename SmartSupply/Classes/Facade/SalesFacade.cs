@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -17,6 +17,8 @@ namespace SmartSupply
         public decimal Change { get; set; }
 
         public string ReceiptPath { get; set; }
+
+        public List<DocumentLine> Lines { get; set; }
 
         public Exception ReceiptError { get; set; }
     }
@@ -47,7 +49,7 @@ namespace SmartSupply
 
             var items = cart.Items().ToList();
             List<DocumentLine> lines = cart.ToDocumentLines();
-            var result = new SaleResult { CashReceived = cashReceived, Change = cashReceived - total };
+            var result = new SaleResult { CashReceived = cashReceived, Change = cashReceived - total, Lines = lines };
 
             using (SqlConnection conn = DBconnection.Open())
             using (SqlTransaction tx = conn.BeginTransaction())
@@ -100,7 +102,7 @@ namespace SmartSupply
 
             try
             {
-                string path = Path.Combine(DocumentFolders.Receipts, $"{result.SaleNumber}_{result.SaleDate:yyyyMMdd_HHmmss}.pdf");
+                string path = ReceiptFileName(result);
                 using (var builder = new ReceiptBuilder())
                 {
                     result.ReceiptPath = director.MakeReceipt(builder, result.SaleNumber, result.SaleDate,
@@ -148,18 +150,37 @@ namespace SmartSupply
                 throw new CartChangedException(changes);
         }
 
-        public void PrintReceipt(string receiptPath)
+        /// <summary>
+        /// Prints the receipt directly to the printer set in App.config (ReceiptPrinter),
+        /// or the Windows default printer when that setting is empty.
+        /// Opens the Windows Print window first; returns the printer used, or null if cancelled.
+        /// </summary>
+        public string PrintReceipt(SaleResult sale, System.Windows.Forms.IWin32Window owner = null)
         {
-            using (var process = new Process())
+            if (sale == null)
+                throw new ArgumentNullException(nameof(sale));
+
+            string printerName = ConfigurationManager.AppSettings["ReceiptPrinter"];
+            using (var builder = new ReceiptPrintBuilder())
             {
-                process.StartInfo.FileName = receiptPath;
-                process.StartInfo.Verb = "print";
-                process.StartInfo.UseShellExecute = true;
-                process.StartInfo.CreateNoWindow = true;
-                process.Start();
-                process.WaitForExit();
+                // Used only when the printer is a print-to-PDF printer: saves into the
+                // ReceiptFolder with the usual receipt name instead of asking with Save As.
+                builder.PrintFileName = sale.ReceiptPath ?? ReceiptFileName(sale);
+                builder.ShowPrintDialog = true;
+                builder.Owner = owner;
+
+                string printer = director.MakeReceipt(builder, sale.SaleNumber, sale.SaleDate,
+                    sale.Lines ?? new List<DocumentLine>(), sale.CashReceived, sale.Change, printerName);
+
+                if (builder.SavedFile != null)
+                    sale.ReceiptPath = builder.SavedFile;
+                return printer;
             }
         }
+
+        /// <summary>Default receipt file: ReceiptFolder\OR-000001_yyyyMMdd_HHmmss.pdf</summary>
+        private static string ReceiptFileName(SaleResult sale) =>
+            Path.Combine(DocumentFolders.Receipts, $"{sale.SaleNumber}_{sale.SaleDate:yyyyMMdd_HHmmss}.pdf");
 
         public string SaveQuotation(Cart cart, int userId)
         {

@@ -56,6 +56,7 @@
     <Compile Include="AddProduct.Designer.cs">
       <DependentUpon>AddProduct.cs</DependentUpon>
     </Compile>
+    <Compile Include="Classes\Builder\ReceiptPrintBuilder.cs" />
     <Compile Include="Classes\DBconnection.cs" />
     <Compile Include="EditCategory.cs">
       <SubType>Form</SubType>
@@ -103,6 +104,9 @@
     </Compile>
     <Compile Include="Qoutation_items.Designer.cs">
       <DependentUpon>Qoutation_items.cs</DependentUpon>
+    </Compile>
+    <Compile Include="ReceiptPrintPreview.cs">
+      <SubType>Form</SubType>
     </Compile>
     <Compile Include="RecieptOptions.cs">
       <SubType>Form</SubType>

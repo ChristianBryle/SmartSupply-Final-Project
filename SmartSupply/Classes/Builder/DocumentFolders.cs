@@ -16,11 +16,18 @@ namespace SmartSupply
             {
                 try
                 {
-                    Directory.CreateDirectory(configured);
-                    return configured;
+                    // Allows %USERPROFILE%-style variables and paths relative to the program folder.
+                    string folder = Environment.ExpandEnvironmentVariables(configured.Trim().Trim('"'));
+                    if (!Path.IsPathRooted(folder))
+                        folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, folder);
+                    folder = Path.GetFullPath(folder);
+
+                    Directory.CreateDirectory(folder);
+                    return folder;
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is ArgumentException)
                 {
+                    ErrorMessages.Log(ex, $"{settingName} \"{configured}\" can't be used; saving to Documents\\SmartSupply\\{defaultSubfolder} instead");
                 }
             }
 

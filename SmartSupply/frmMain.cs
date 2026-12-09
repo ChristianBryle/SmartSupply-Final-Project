@@ -1139,21 +1139,36 @@ namespace SmartSupply
                 ErrorMessages.Show(sale.ReceiptError, "create the receipt PDF (the sale itself was saved)", "POS Terminal");
             }
 
-            if (sale.ReceiptPath != null)
+            // The receipt PDF is always saved to the receipt folder (App.config "ReceiptFolder")
+            // as part of CompleteSale, whichever option the cashier picks below.
+            using (RecieptOptions optionsForm = new RecieptOptions(sale.SaleNumber, sale.Change))
             {
-                using (RecieptOptions optionsForm = new RecieptOptions(sale.SaleNumber, sale.Change))
+                if (optionsForm.ShowDialog(this) == DialogResult.OK)
                 {
-                    if (optionsForm.ShowDialog(this) == DialogResult.OK)
+                    if (optionsForm.ReceiptAction == ReceiptAction.PrintOnly)
                     {
-                        if (optionsForm.ReceiptAction == ReceiptAction.PrintOnly)
+                        bool cancelled;
+                        string printer = PrintReceipt(sale, out cancelled);
+                        if (cancelled)
                         {
-                            PrintReceipt(sale.ReceiptPath);
-                            MessageBox.Show("Receipt sent to printer.", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            string message = "Printing was cancelled.";
+                            if (sale.ReceiptPath != null)
+                                message += $"\n\nThe receipt was still saved to:\n{sale.ReceiptPath}";
+                            MessageBox.Show(message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
-                        else
+                        else if (printer != null)
                         {
-                            MessageBox.Show($"Receipt saved to:\n{sale.ReceiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            string message = ReceiptPrintBuilder.IsPdfPrinter(printer)
+                                ? $"Receipt printed with {printer} and saved to:\n{sale.ReceiptPath}"
+                                : $"Receipt sent to printer:\n{printer}";
+                            if (!ReceiptPrintBuilder.IsPdfPrinter(printer) && sale.ReceiptPath != null)
+                                message += $"\n\nA copy was saved to:\n{sale.ReceiptPath}";
+                            MessageBox.Show(message, "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
+                    }
+                    else if (sale.ReceiptPath != null)
+                    {
+                        MessageBox.Show($"Receipt saved to:\n{sale.ReceiptPath}", "POS Terminal", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
                 }
             }
@@ -1162,15 +1177,22 @@ namespace SmartSupply
             textBox3.Clear();
         }
 
-        private void PrintReceipt(string receiptPath)
+        private string PrintReceipt(SaleResult sale, out bool cancelled)
         {
+            cancelled = false;
             try
             {
-                sales.PrintReceipt(receiptPath);
+                string printer = sales.PrintReceipt(sale, this);
+                cancelled = printer == null;
+                return printer;
             }
             catch (Exception ex)
             {
-                ErrorMessages.Show(ex, "print the receipt", "POS Terminal");
+                string action = sale.ReceiptPath != null
+                    ? "print the receipt (a copy was still saved to " + sale.ReceiptPath + ")"
+                    : "print the receipt";
+                ErrorMessages.Show(ex, action, "POS Terminal");
+                return null;
             }
         }
 

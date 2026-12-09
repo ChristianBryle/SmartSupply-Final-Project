@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Data.SqlClient;
+using System.Drawing.Printing;
 using System.IO;
 using System.Windows.Forms;
 
@@ -65,8 +66,12 @@ namespace SmartSupply
             }
             if (ex is IOException || ex is UnauthorizedAccessException)
                 return "The file couldn't be saved. Check that the folder exists and the file isn't open in another program.";
+            if (ex is ReceiptPrinterNotFoundException)
+                return ex.Message;
+            if (ex is InvalidPrinterException)
+                return "No printer was found. Install a printer and set it as the Windows default, or set ReceiptPrinter in App.config to the exact printer name.";
             if (ex is Win32Exception)
-                return "No program on this computer is set up to print PDF files.";
+                return "The printer couldn't be reached. Check that it is turned on, connected and not paused.";
             return "An unexpected problem occurred.";
         }
     }
